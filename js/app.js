@@ -1,7 +1,8 @@
 import { loadState, saveState, requestPersist, isPersisted } from './db.js';
 import * as M from './model.js';
+import * as ST from './stats.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
 let S = null; // gesamter Zustand
 let L = null; // Nachschlagetabellen (pro Darstellung neu)
@@ -17,13 +18,22 @@ const ui = Object.assign(
   {
     sceneFilter: 'open', sceneGroup: 'none', sceneSort: 'lastPost', sceneChar: '', scenePartner: '', sceneForum: '',
     charGroup: 'player', charSort: 'name', charStatus: 'active', charPlayer: '', charSearch: '', lastExport: null,
+    postsTab: 'drafts', arcWho: 'me', arcChar: '', arcGroup: 'scene',
+    statWho: 'me', statChar: '', statRange: 'all', statPeriod: 'month', statMetric: 'posts',
   },
   safeJson(localStorage.getItem(UI_KEY)),
   { charSearch: '' } // Suche gilt nur bis zum nächsten Start
 );
 function safeJson(s) { try { return JSON.parse(s) || {}; } catch { return {}; } }
 function saveUi() { localStorage.setItem(UI_KEY, JSON.stringify(ui)); }
-function setUi(patch) { Object.assign(ui, patch); saveUi(); render(); }
+function setUi(patch) {
+  // Wechselt "Wessen", passt die Charakterauswahl nicht mehr: zurücksetzen
+  if ('arcWho' in patch) patch.arcChar = '';
+  if ('statWho' in patch) patch.statChar = '';
+  Object.assign(ui, patch);
+  saveUi();
+  render();
+}
 
 async function commit(msg, undo) {
   await saveState(S);
@@ -57,13 +67,24 @@ function toast(msg, undo) {
 function charChip(c, active) {
   return `<span class="chip ${active ? 'active' : ''}" style="--c:${h(colorOf(L.player(c)))}">${h(c.name)}</span>`;
 }
-function avatar(c, big) {
-  const url = c.avatar && safeUrl(c.avatar);
-  const cls = big ? ' big' : '';
-  return url
-    ? `<img class="avatar${cls}" src="${h(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
-    : `<span class="avatar ph${cls}">${h(initials(c.name))}</span>`;
+function avatarSrc(c) {
+  if (typeof c?.avatarData === 'string' && c.avatarData.startsWith('data:image/')) return c.avatarData;
+  return (c?.avatar && safeUrl(c.avatar)) || '';
 }
+/** size: '' (44px), 'big' (72px), 'mini' (30px), 'cur' (40px mit Ring) */
+function avatar(c, size = '') {
+  const url = avatarSrc(c);
+  const cls = size ? ' ' + size : '';
+  const style = `style="--c:${h(colorOf(L.player(c)))}"`;
+  return url
+    ? `<img class="avatar${cls}" ${style} src="${h(url)}" alt="${h(c.name)}" title="${h(c.name)}" loading="lazy" referrerpolicy="no-referrer">`
+    : `<span class="avatar ph${cls}" ${style} title="${h(c.name)}">${h(initials(c.name))}</span>`;
+}
+const fmtNum = (n) => (n == null ? '–' : Number(n).toLocaleString('de-DE'));
+function snippet(text, n = 120) { const t = (text || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + ' …' : t; }
+function fmtDateTime(iso) { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+function toDateTimeInput(iso) { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; return `${toDateInput(iso)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+function fromDateTimeInput(v) { if (!v) return null; const d = new Date(v); return isNaN(d) ? null : d.toISOString(); }
 function select(uiKey, options, value) {
   return `<select data-ui="${uiKey}">${options.map(([v, l]) => `<option value="${h(v)}" ${String(v) === String(value) ? 'selected' : ''}>${h(l)}</option>`).join('')}</select>`;
 }
@@ -83,7 +104,7 @@ function renderGroups(items, keysFn, cardFn) {
   const arr = [...groups.values()].sort((a, b) => (a.rank ?? 1) - (b.rank ?? 1) || cmp(a.label, b.label));
   return arr.map((g) => `
     <section class="group">
-      <h2 class="ghead" ${g.color ? `style="--c:${h(g.color)}"` : ''}>${g.color ? '<i class="dot"></i>' : ''}${h(g.label)} <span class="count">${g.items.length}</span>${g.sub ? `<small>${h(g.sub)}</small>` : ''}</h2>
+      <h2 class="ghead" ${g.color ? `style="--c:${h(g.color)}"` : ''}>${g.color ? '<i class="dot"></i>' : ''}${g.href ? `<a href="${h(g.href)}">${h(g.label)} ›</a>` : h(g.label)} <span class="count">${g.items.length}</span>${g.sub ? `<small>${h(g.sub)}</small>` : ''}</h2>
       ${g.items.map(cardFn).join('')}
     </section>`).join('');
 }
@@ -96,6 +117,7 @@ function route() {
 const views = {
   start: viewStart, szenen: viewScenes, charaktere: viewChars, charakter: viewCharDetail,
   mehr: viewMore, personen: viewPeople, foren: viewForums, felder: viewFields, daten: viewData,
+  posts: viewPosts, post: viewPostEditor, thread: viewThread, einstellungen: viewSettings,
 };
 function render() {
   L = M.index(S);
@@ -112,8 +134,19 @@ function render() {
   }
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === (out.tab || r.name)));
   if (document.getElementById('persistInfo')) updatePersistInfo();
+  out.after?.();
 }
-window.addEventListener('hashchange', () => { if (dlg.open) dlg.close(); render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', async () => {
+  if (dlg.open) dlg.close();
+  await flushPostSave();
+  // leere Entwürfe, die man nur geöffnet und wieder verlassen hat, verschwinden spurlos
+  const keep = route().name === 'post' ? route().id : null;
+  const before = S.posts.length;
+  S.posts = S.posts.filter((p) => p.deletedAt || p.id === keep || (p.text || '').trim() || p.manualChars);
+  if (S.posts.length !== before) await saveState(S);
+  render();
+  window.scrollTo(0, 0);
+});
 
 // ---------- Ereignisse ----------
 document.addEventListener('click', (e) => {
@@ -153,6 +186,19 @@ const actions = {
   editField: (d) => openFieldForm(d.coll, S.settings.fields[d.coll].find((f) => f.id === d.id)),
   exportData: (d) => exportData(d.mode, d.how),
   importData: () => document.getElementById('importFile').click(),
+  newPost: (d) => newPost(d),
+  markPosted: (d) => markPosted(d.id),
+  copyPost: async (d) => {
+    const p = find('posts', d.id);
+    if (!p?.text) return toast('Kein Text zum Kopieren');
+    try { await navigator.clipboard.writeText(p.text); toast('Text kopiert'); } catch { toast('Kopieren nicht möglich'); }
+  },
+  deletePost: async (d) => {
+    if (!confirm('Post wirklich löschen?')) return;
+    M.remove(S, 'posts', d.id);
+    location.hash = '#/posts';
+    await commit('Post gelöscht');
+  },
   persist: async () => { const ok = await requestPersist(); toast(ok ? 'Speicher ist dauerhaft' : 'Browser hat abgelehnt'); render(); },
   onboard: () => onboard(),
 };
@@ -252,7 +298,10 @@ function sceneCard(sc) {
     : I.state === 'done' ? '<span class="badge done">Erledigt</span>'
     : I.current ? `<span class="badge wait">Warte auf ${h(I.current.name)}</span>` : '<span class="badge wait">Keine Beteiligten</span>';
   const meta = [I.forum?.name, sc.location, sc.ingameDate].filter(Boolean).map(h).join(' · ');
-  const chips = I.parts.map((c) => charChip(c, I.state !== 'done' && c === I.current)).join('');
+  const order = M.turnOrder(I); // wer dran ist, steht vorne
+  const chips = order.map((c) => charChip(c, I.state !== 'done' && c === I.current)).join('');
+  const avs = order.length ? `<div class="avstack">${order.map((c, i) => avatar(c, i === 0 && I.state !== 'done' ? 'cur' : 'mini')).join('')}</div>` : '';
+  const np = L.scenePosts.get(sc.id) || 0;
   const days = I.days == null || I.state === 'done' ? ''
     : `<span class="days ${I.urgency || ''}" title="Letzter Post ${fmtDate(sc.lastPostAt)}">${daysLabel(I.days)}${I.state === 'mine' && I.deadline ? ` · Frist ${I.deadline} T` : ''}</span>`;
   let btn = '';
@@ -261,12 +310,12 @@ function sceneCard(sc) {
   const url = sc.url && safeUrl(sc.url);
   return `
   <article class="card scene ${I.state} ${I.urgency || ''}">
-    <div class="row"><h3 data-act="editScene" data-id="${sc.id}">${h(sc.title || 'Ohne Titel')}</h3>
+    <div class="row nowrap">${avs}<h3 data-act="editScene" data-id="${sc.id}">${h(sc.title || 'Ohne Titel')}</h3>
       ${url ? `<a class="icon-btn" href="${h(url)}" target="_blank" rel="noopener noreferrer" title="Thread öffnen">↗</a>` : ''}
       <button class="icon-btn" data-act="sceneMenu" data-id="${sc.id}" title="Mehr">⋯</button></div>
     ${meta ? `<div class="meta">${meta}</div>` : ''}
     ${chips ? `<div class="chips">${chips}</div>` : ''}
-    <div class="row foot">${badge}${days}<span class="spacer"></span>${btn}</div>
+    <div class="row foot">${badge}${days}${np ? `<a class="tag" href="#/thread/${encodeURIComponent(sc.id)}" title="Archivierte Posts lesen">📖 ${np}</a>` : ''}<span class="spacer"></span>${btn}</div>
   </article>`;
 }
 
@@ -325,11 +374,34 @@ function viewScenes() {
 async function advanceScene(id) {
   const sc = find('scenes', id);
   if (!sc) return;
+  const before = M.sceneInfo(sc, L);
   const prev = { turnId: sc.turnId, lastPostAt: sc.lastPostAt };
+  let post = null, draftBefore = null;
+
+  // Eigener Post: nachfragen, ob er archiviert werden soll
+  if (before.state === 'mine' && S.settings.askOnPost !== false) {
+    const res = await postedDialog(sc, before);
+    if (!res) return; // abgebrochen
+    const responseDays = M.daysSince(sc.lastPostAt);
+    if (res.draftId) {
+      post = find('posts', res.draftId);
+      draftBefore = { ...post };
+      Object.assign(post, { status: 'posted', writtenAt: M.now(), characterId: before.current.id, responseDays, updatedAt: M.now() });
+    } else if (res.text || res.chars) {
+      post = M.upsert(S, 'posts', { status: 'posted', sceneId: sc.id, characterId: before.current.id, writtenAt: M.now(), text: res.text || '', manualChars: res.text?.trim() ? null : res.chars, responseDays });
+    }
+  }
+
   M.advance(sc, L);
   const I = M.sceneInfo(sc, M.index(S));
-  const msg = I.state === 'mine' ? `Du bist dran (${I.current.name})` : `Jetzt dran: ${I.current?.name}`;
-  await commit(msg, async () => { Object.assign(sc, prev, { updatedAt: M.now() }); await commit('Rückgängig gemacht'); });
+  let msg = I.state === 'mine' ? `Du bist dran (${I.current.name})` : `Jetzt dran: ${I.current?.name}`;
+  if (post) msg = 'Archiviert · ' + msg;
+  await commit(msg, async () => {
+    Object.assign(sc, prev, { updatedAt: M.now() });
+    if (draftBefore) Object.assign(post, draftBefore, { updatedAt: M.now() });
+    else if (post) S.posts = S.posts.filter((p) => p !== post);
+    await commit('Rückgängig gemacht');
+  });
 }
 
 function sceneMenu(id) {
@@ -338,7 +410,10 @@ function sceneMenu(id) {
   const url = sc.url && safeUrl(sc.url);
   openSheet(sc.title || 'Szene', [
     { label: 'Bearbeiten', fn: () => openSceneForm(sc) },
-    url && { label: 'Thread öffnen ↗', fn: () => window.open(url, '_blank', 'noopener') },
+    url && { label: 'Thread im Forum öffnen ↗', fn: () => window.open(url, '_blank', 'noopener') },
+    { label: `Archivierte Posts lesen (${L.scenePosts.get(id) || 0})`, fn: () => { location.hash = `#/thread/${encodeURIComponent(id)}`; } },
+    { label: 'Entwurf für diese Szene schreiben', fn: () => newPost({ status: 'draft', scene: id }) },
+    { label: 'Post nachtragen (Archiv)', fn: () => newPost({ status: 'posted', scene: id }) },
     sc.status === 'done'
       ? { label: 'Wieder öffnen', fn: () => { M.upsert(S, 'scenes', { id, status: 'open' }); commit('Szene wieder offen'); } }
       : { label: 'Als erledigt markieren', fn: () => { M.upsert(S, 'scenes', { id, status: 'done' }); commit('Szene erledigt', () => { M.upsert(S, 'scenes', { id, status: 'open' }); commit(); }); } },
@@ -444,6 +519,13 @@ function viewCharDetail(r) {
     ['Gruppe/Rolle', h(c.group)],
     ['Status', h(M.CHAR_STATUS[c.status || 'active'])],
     ...S.settings.fields.characters.map((fd) => [h(fd.label), extraValueHtml(fd, c.extra?.[fd.id])]),
+    ['Posts', (() => {
+      const ps = livePosts().filter((p) => p.status === 'posted' && p.characterId === c.id).map(postItem);
+      if (!ps.length) return '';
+      const wc = ps.filter((i) => i.chars > 0);
+      const avg = wc.length ? Math.round(wc.reduce((a, i) => a + i.chars, 0) / wc.length) : null;
+      return `<a href="#/posts" data-act="go" data-to="#/posts" data-patch='${h(JSON.stringify({ postsTab: 'stats', statWho: 'all', statChar: c.id }))}'>${ps.length} archiviert · Ø ${fmtNum(avg)} Zeichen ›</a>`;
+    })()],
     ['Profil', c.profileUrl && safeUrl(c.profileUrl) ? `<a href="${h(safeUrl(c.profileUrl))}" target="_blank" rel="noopener noreferrer">Im Forum öffnen ↗</a>` : ''],
     ['Notizen', h(c.notes)],
   ].filter(([, v]) => v);
@@ -456,7 +538,7 @@ function viewCharDetail(r) {
     title: c.name, tab: 'charaktere',
     actions: `<button class="btn small" data-act="editChar" data-id="${c.id}">Bearbeiten</button>`,
     html: `
-    <div class="card char" style="--c:${h(colorOf(p))}">${avatar(c, true)}<div class="grow"><div class="name" style="font-size:20px">${h(c.name)}</div><div class="meta">${h(p?.name || '')}</div></div></div>
+    <div class="card char" style="--c:${h(colorOf(p))}">${avatar(c, 'big')}<div class="grow"><div class="name" style="font-size:20px">${h(c.name)}</div><div class="meta">${h(p?.name || '')}</div></div></div>
     <div class="card"><dl class="fields">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>
     <div class="row"><h2 class="section-title grow">Offene Szenen (${open.length})</h2><button class="btn small" data-act="newScene" data-char="${c.id}">+ Szene</button></div>
     ${open.map((x) => sceneCard(x.sc)).join('') || '<div class="empty">Keine offenen Szenen.</div>'}
@@ -472,6 +554,384 @@ function extraValueHtml(fd, v) {
   return h(v);
 }
 
+// ---------- Posts: Entwürfe, Archiv, Leseansicht ----------
+const livePosts = () => M.live(S.posts);
+function postItem(p) { const n = M.postCount(p, S); return { p, date: new Date(p.writtenAt || p.createdAt), chars: n.chars, words: n.words }; }
+const sceneTitle = (id) => { const sc = find('scenes', id); return sc ? sc.title || 'Ohne Titel' : 'Ohne Szene'; };
+function countLabel(p) { const n = M.postCount(p, S); return `${fmtNum(n.chars)} Zeichen${n.words != null ? ` · ${fmtNum(n.words)} Wörter` : ''}`; }
+const posts_ = (n) => `${fmtNum(n)} ${n === 1 ? 'Post' : 'Posts'}`;
+function compact(n) { return n >= 10000 ? `${(n / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })}k` : fmtNum(n); }
+function fmtDays(d) { return d < 1 ? '< 1 Tag' : `${d.toLocaleString('de-DE', { maximumFractionDigits: 1 })} Tage`; }
+
+function whoOptions() {
+  return [['me', 'meine Posts'], ['all', 'alle Posts'], ...[...L.people.values()].filter((p) => !p.isMe).sort(byName).map((p) => [p.id, `Posts von ${p.name}`])];
+}
+function charOptionsFor(who) {
+  let cs = [...L.chars.values()];
+  if (who === 'me') cs = cs.filter(L.isMineChar);
+  else if (who !== 'all') cs = cs.filter((c) => c.playerId === who);
+  return [['', 'alle Charaktere'], ...cs.sort(byName).map((c) => [c.id, c.name])];
+}
+function filterWho(posts, who, charId) {
+  return posts.filter((p) => {
+    if (charId) return p.characterId === charId;
+    const c = L.chars.get(p.characterId);
+    if (who === 'me') return !!c && L.isMineChar(c);
+    if (who === 'all') return true;
+    return c?.playerId === who;
+  });
+}
+
+function viewPosts() {
+  const tab = ui.postsTab;
+  let body = '', fab = '';
+  if (tab === 'archive') { body = archiveList(); fab = '<button class="fab" data-act="newPost" data-status="posted" title="Post nachtragen">+</button>'; }
+  else if (tab === 'stats') body = statsView();
+  else { body = draftsList(); fab = '<button class="fab" data-act="newPost" data-status="draft" title="Neuer Entwurf">+</button>'; }
+  return { title: 'Posts', html: `<div class="toolbar">${seg('postsTab', [['drafts', 'Entwürfe'], ['archive', 'Archiv'], ['stats', 'Statistik']], tab)}</div>${body}${fab}` };
+}
+
+function draftsList() {
+  const drafts = livePosts().filter((p) => p.status === 'draft').sort((a, b) => cmp(b.updatedAt, a.updatedAt));
+  if (!drafts.length) return `<div class="empty">Keine Entwürfe.<br><small>Hier schreibst du Posts, auch offline, und kopierst sie später ins Forum.</small><br><br><button class="btn primary" data-act="newPost" data-status="draft">Neuen Entwurf beginnen</button></div>`;
+  return drafts.map((p) => {
+    const c = L.chars.get(p.characterId);
+    return `<a class="card postcard" href="#/post/${encodeURIComponent(p.id)}">
+      <div class="row nowrap">${c ? avatar(c, 'mini') : ''}<div class="grow"><b>${h(sceneTitle(p.sceneId))}</b>
+      <div class="meta">${h(c?.name || '—')} · ${countLabel(p)}</div></div></div>
+      ${p.text ? `<div class="preview">${h(snippet(p.text))}</div>` : ''}
+      <small>zuletzt bearbeitet ${fmtDateTime(p.updatedAt)}</small></a>`;
+  }).join('');
+}
+
+function postRow(p) {
+  const c = L.chars.get(p.characterId);
+  return `<a class="card postrow" href="#/post/${encodeURIComponent(p.id)}">
+    ${c ? avatar(c, 'mini') : '<span class="avatar ph mini">?</span>'}
+    <div class="grow"><div><b>${h(c?.name || 'Unbekannt')}</b> <span class="muted">· ${fmtDateTime(p.writtenAt)}</span></div>
+    <div class="preview one ${p.text ? '' : 'muted'}">${p.text ? h(snippet(p.text, 90)) : 'nur Zeichenanzahl'}</div></div>
+    <span class="num">${fmtNum(M.postCount(p, S).chars)}</span></a>`;
+}
+
+function archiveList() {
+  const posts = filterWho(livePosts().filter((p) => p.status === 'posted'), ui.arcWho, ui.arcChar).sort((a, b) => cmp(b.writtenAt, a.writtenAt));
+  const toolbar = `<details class="filters" ${ui.arcChar || ui.arcWho !== 'me' ? 'open' : ''}><summary>Filter & Gruppierung</summary><div class="filtergrid">
+    <label>Wessen ${select('arcWho', whoOptions(), ui.arcWho)}</label>
+    <label>Charakter ${select('arcChar', charOptionsFor(ui.arcWho), ui.arcChar)}</label>
+    <label>Gruppieren nach ${select('arcGroup', [['scene', 'Szene'], ['month', 'Monat'], ['char', 'Charakter'], ['none', 'nicht gruppieren']], ui.arcGroup)}</label>
+  </div></details>`;
+  if (!posts.length) return toolbar + `<div class="empty">Keine archivierten Posts${ui.arcWho === 'me' && !ui.arcChar ? '' : ' für diese Auswahl'}.<br><small>Posts landen hier, wenn du bei „Gepostet ✓“ Text oder Zeichenzahl angibst, einen Entwurf als gepostet markierst oder über + einen Post nachträgst. Auch Posts deiner Partner kannst du so archivieren.</small></div>`;
+  const NONE = (label) => [{ key: '_', label, rank: 9 }];
+  const groupers = {
+    scene: (p) => { const sc = find('scenes', p.sceneId); return sc ? [{ key: sc.id, label: sc.title || 'Ohne Titel', href: `#/thread/${encodeURIComponent(sc.id)}` }] : NONE('Ohne Szene'); },
+    month: (p) => { const d = new Date(p.writtenAt); return [{ key: `${d.getFullYear()}-${d.getMonth()}`, label: d.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }), rank: -(d.getFullYear() * 12 + d.getMonth()) }]; },
+    char: (p) => { const c = L.chars.get(p.characterId); return c ? [{ key: c.id, label: c.name, color: colorOf(L.player(c)) }] : NONE('Unbekannt'); },
+  };
+  const list = groupers[ui.arcGroup] ? renderGroups(posts, groupers[ui.arcGroup], postRow) : posts.map(postRow).join('');
+  return `${toolbar}<p class="muted"><small>${posts.length} Posts · ${fmtNum(posts.reduce((a, p) => a + M.postCount(p, S).chars, 0))} Zeichen</small></p>${list}`;
+}
+
+// Speichern beim Tippen: verzögert, damit nicht bei jedem Buchstaben geschrieben wird
+let saveTimer = null;
+function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; saveState(S); }, 500); }
+async function flushPostSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; await saveState(S); } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPostSave(); });
+
+function charSelectOptions(sceneId, selected) {
+  const sc = find('scenes', sceneId);
+  const inScene = sc ? (sc.participants || []).map((id) => L.chars.get(id)).filter(Boolean) : [];
+  const rest = [...L.chars.values()].filter((c) => !inScene.includes(c)).sort((a, b) => (L.isMineChar(b) ? 1 : 0) - (L.isMineChar(a) ? 1 : 0) || byName(a, b));
+  const o = (c) => `<option value="${c.id}" ${c.id === selected ? 'selected' : ''}>${h(c.name)}${L.isMineChar(c) ? '' : ` (${h(L.player(c)?.name || '?')})`}</option>`;
+  return (!selected || !L.chars.has(selected) ? '<option value="" selected>— Charakter wählen —</option>' : '')
+    + (inScene.length ? `<optgroup label="In der Szene">${inScene.map(o).join('')}</optgroup>` : '')
+    + (rest.length ? `<optgroup label="${inScene.length ? 'Andere' : 'Charaktere'}">${rest.map(o).join('')}</optgroup>` : '');
+}
+
+function viewPostEditor(r) {
+  const p = S.posts.find((x) => x.id === r.id && !x.deletedAt);
+  if (!p) return { title: 'Nicht gefunden', tab: 'posts', html: '<div class="empty">Post nicht gefunden. <a href="#/posts">Zurück</a></div>' };
+  const scenes = M.live(S.scenes).map((sc) => ({ sc, I: M.sceneInfo(sc, L) }));
+  const open = scenes.filter((x) => x.I.state !== 'done').sort((a, b) => cmp(a.sc.title, b.sc.title));
+  const done = scenes.filter((x) => x.I.state === 'done').sort((a, b) => cmp(a.sc.title, b.sc.title));
+  const opt = (x) => `<option value="${x.sc.id}" ${x.sc.id === p.sceneId ? 'selected' : ''}>${h(x.sc.title || 'Ohne Titel')}</option>`;
+  const isDraft = p.status === 'draft';
+  return {
+    title: isDraft ? 'Entwurf' : 'Archivierter Post', tab: 'posts',
+    actions: `<button class="btn small" data-act="copyPost" data-id="${p.id}">Text kopieren</button>`,
+    html: `
+    <div class="editor">
+      <div class="filtergrid">
+        <label>Szene <select id="pe_scene"><option value="">— ohne Szene —</option>
+          ${open.length ? `<optgroup label="Offen">${open.map(opt).join('')}</optgroup>` : ''}
+          ${done.length ? `<optgroup label="Erledigt">${done.map(opt).join('')}</optgroup>` : ''}</select></label>
+        <label>Charakter <select id="pe_char">${charSelectOptions(p.sceneId, p.characterId)}</select></label>
+        <label>${isDraft ? 'Begonnen am' : 'Gepostet am'} <input type="datetime-local" id="pe_date" value="${toDateTimeInput(p.writtenAt)}"></label>
+        <label>Status <select id="pe_status"><option value="draft" ${isDraft ? 'selected' : ''}>Entwurf</option><option value="posted" ${isDraft ? '' : 'selected'}>Gepostet (Archiv)</option></select></label>
+      </div>
+      <textarea id="pe_text" placeholder="${isDraft ? 'Hier schreiben …' : 'Post hier einfügen …'}">${h(p.text || '')}</textarea>
+      <div class="row counter"><span id="pe_count">${countLabel(p)}</span><span class="spacer"></span><small id="pe_saved"></small></div>
+      <label class="manual" id="pe_manualbox" ${(p.text || '').trim() ? 'hidden' : ''}>Ohne Text: Zeichenanzahl direkt eintragen
+        <input type="number" id="pe_manual" min="0" inputmode="numeric" value="${h(p.manualChars ?? '')}"></label>
+      <div class="row" style="margin-top:12px">
+        ${isDraft ? `<button class="btn primary" data-act="markPosted" data-id="${p.id}">Als gepostet markieren</button>` : ''}
+        ${p.sceneId && find('scenes', p.sceneId) ? `<a class="btn" href="#/thread/${encodeURIComponent(p.sceneId)}">Szene lesen</a>` : ''}
+        <span class="spacer"></span><button class="btn danger" data-act="deletePost" data-id="${p.id}">Löschen</button>
+      </div>
+      <p><a href="#/posts">← Zu den Posts</a></p>
+    </div>`,
+    after: () => bindEditor(p),
+  };
+}
+
+function bindEditor(p) {
+  const $ = (id) => document.getElementById(id);
+  const touch = () => { p.updatedAt = M.now(); scheduleSave(); $('pe_saved').textContent = 'gespeichert'; };
+  $('pe_text').addEventListener('input', (e) => {
+    p.text = e.target.value;
+    $('pe_count').textContent = countLabel(p);
+    $('pe_manualbox').hidden = !!p.text.trim();
+    touch();
+  });
+  $('pe_manual').addEventListener('input', (e) => { p.manualChars = e.target.value === '' ? null : Number(e.target.value); $('pe_count').textContent = countLabel(p); touch(); });
+  $('pe_scene').addEventListener('change', (e) => { p.sceneId = e.target.value; $('pe_char').innerHTML = charSelectOptions(p.sceneId, p.characterId); touch(); });
+  $('pe_char').addEventListener('change', (e) => { p.characterId = e.target.value; touch(); });
+  $('pe_date').addEventListener('change', (e) => { p.writtenAt = fromDateTimeInput(e.target.value) || p.writtenAt; touch(); });
+  $('pe_status').addEventListener('change', async (e) => { p.status = e.target.value; touch(); await flushPostSave(); render(); });
+}
+
+function newPost(d) {
+  const sc = d.scene && find('scenes', d.scene);
+  let charId = d.char || '';
+  if (!charId && sc) { const I = M.sceneInfo(sc, L); charId = (I.mine[0] || I.current)?.id || ''; }
+  if (!charId) charId = [...L.chars.values()].filter(L.isMineChar).sort(byName)[0]?.id || '';
+  const p = M.upsert(S, 'posts', { status: d.status || 'draft', sceneId: d.scene || '', characterId: charId, writtenAt: M.now(), text: '', manualChars: null });
+  location.hash = `#/post/${encodeURIComponent(p.id)}`;
+}
+
+async function markPosted(id) {
+  const p = find('posts', id);
+  if (!p) return;
+  if (!(p.text || '').trim() && !p.manualChars) return toast('Der Entwurf ist noch leer');
+  await flushPostSave();
+  Object.assign(p, { status: 'posted', writtenAt: M.now(), updatedAt: M.now() });
+  let msg = 'Im Archiv gespeichert';
+  const sc = find('scenes', p.sceneId);
+  if (sc && sc.status !== 'done') {
+    const I = M.sceneInfo(sc, L);
+    if (I.current?.id === p.characterId) {
+      p.responseDays = M.daysSince(sc.lastPostAt);
+      M.advance(sc, L);
+      msg += ` · jetzt dran: ${M.sceneInfo(sc, M.index(S)).current?.name}`;
+    }
+  }
+  ui.postsTab = 'archive';
+  saveUi();
+  location.hash = '#/posts';
+  await commit(msg);
+}
+
+function viewThread(r) {
+  const sc = find('scenes', r.id);
+  if (!sc) return { title: 'Nicht gefunden', tab: 'szenen', html: '<div class="empty">Szene nicht gefunden.</div>' };
+  const I = M.sceneInfo(sc, L);
+  const posts = livePosts().filter((p) => p.sceneId === sc.id && p.status === 'posted').sort((a, b) => cmp(a.writtenAt, b.writtenAt));
+  const total = posts.reduce((a, p) => a + M.postCount(p, S).chars, 0);
+  const url = sc.url && safeUrl(sc.url);
+  return {
+    title: sc.title || 'Szene', tab: 'szenen',
+    actions: `<button class="btn small" data-act="newPost" data-status="posted" data-scene="${sc.id}">+ Post</button>`,
+    html: `
+    <div class="card">
+      <div class="meta">${[I.forum?.name, sc.location, sc.ingameDate].filter(Boolean).map(h).join(' · ')}</div>
+      <div class="chips">${I.parts.map((c) => charChip(c, false)).join('')}</div>
+      <div class="meta">${posts.length} Posts · ${fmtNum(total)} Zeichen${url ? ` · <a href="${h(url)}" target="_blank" rel="noopener noreferrer">Thread im Forum ↗</a>` : ''}</div>
+    </div>
+    ${posts.map((p) => {
+      const c = L.chars.get(p.characterId);
+      return `<article class="card threadpost" style="--c:${h(colorOf(L.player(c)))}">
+        <div class="row nowrap">${c ? avatar(c, 'mini') : ''}<div class="grow"><b>${h(c?.name || 'Unbekannt')}</b>
+          <div class="meta">${fmtDateTime(p.writtenAt)} · ${countLabel(p)}</div></div>
+          <a class="icon-btn" href="#/post/${encodeURIComponent(p.id)}" title="Bearbeiten">✎</a></div>
+        ${p.text ? `<div class="posttext">${h(p.text)}</div>` : '<p class="muted"><small>Nur die Zeichenanzahl ist erfasst.</small></p>'}
+      </article>`;
+    }).join('') || '<div class="empty">Für diese Szene sind noch keine Posts archiviert.</div>'}`,
+  };
+}
+
+// ---------- Statistik ----------
+function barChart(data, every = 1) {
+  const max = ST.niceMax(Math.max(0, ...data.map((d) => d.value)));
+  const half = max / 2;
+  return `
+  <div class="chart">
+    <div class="chart-tip" aria-live="polite">Für Details auf einen Balken tippen</div>
+    <div class="plot">
+      <div class="grid" style="bottom:100%"><span>${compact(max)}</span></div>
+      ${Number.isInteger(half) ? `<div class="grid" style="bottom:50%"><span>${compact(half)}</span></div>` : ''}
+      <div class="grid base" style="bottom:0"></div>
+      <div class="bars">${data.map((d) => `<button type="button" class="bar" data-tip="${h(d.tip)}" aria-label="${h(d.tip)}"><i style="height:${((d.value / max) * 100).toFixed(2)}%"></i></button>`).join('')}</div>
+    </div>
+    <div class="xlabels">${data.map((d, i) => `<span>${i % every === 0 ? h(d.label) : ''}</span>`).join('')}</div>
+  </div>`;
+}
+function dataTable(head, rows) {
+  return `<details class="tableview"><summary>Als Tabelle anzeigen</summary><table><thead><tr>${head.map((x) => `<th>${h(x)}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((r) => `<tr>${r.map((x) => `<td>${h(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`;
+}
+
+function statsView() {
+  const who = ui.statWho, ch = ui.statChar;
+  const now = new Date();
+  const from = { all: null, '30d': new Date(now - 30 * 864e5), '12m': new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()), year: new Date(now.getFullYear(), 0, 1) }[ui.statRange];
+  const items = filterWho(livePosts().filter((p) => p.status === 'posted'), who, ch)
+    .map(postItem).filter((i) => !isNaN(i.date) && (!from || i.date >= from)).sort((a, b) => a.date - b.date);
+
+  const filters = `<details class="filters" ${who !== 'me' || ch || ui.statRange !== 'all' ? 'open' : ''}><summary>Auswahl: ${h(whoOptions().find((o) => o[0] === who)?.[1] || '')}${ch ? ` · ${h(L.chars.get(ch)?.name || '')}` : ''}</summary><div class="filtergrid">
+    <label>Wessen ${select('statWho', whoOptions(), who)}</label>
+    <label>Charakter ${select('statChar', charOptionsFor(who), ch)}</label>
+    <label>Zeitraum ${select('statRange', [['all', 'gesamt'], ['30d', 'letzte 30 Tage'], ['12m', 'letzte 12 Monate'], ['year', 'dieses Jahr']], ui.statRange)}</label>
+  </div></details>`;
+  if (!items.length) return filters + `<div class="empty">Noch keine Daten für diese Auswahl.<br><small>Die Statistik zählt archivierte Posts. Gib bei „Gepostet ✓“ den Text oder die Zeichenanzahl an, oder trage alte Posts unter Archiv → + nach.</small></div>`;
+
+  const s = ST.summary(items);
+  let html = filters + `
+  <div class="stats four">
+    <div class="stat"><b>${fmtNum(s.posts)}</b><span>Posts</span></div>
+    <div class="stat"><b>${compact(s.chars)}</b><span>Zeichen gesamt</span></div>
+    <div class="stat"><b>${fmtNum(s.avg)}</b><span>Ø Zeichen pro Post</span></div>
+    <div class="stat"><b>${s.avgResponse == null ? '–' : fmtDays(s.avgResponse)}</b><span>Ø Antwortzeit</span></div>
+  </div>`;
+
+  // Durchschnitt über die letzten N Posts
+  const rows = s.lastN.filter((x) => s.withChars > x.k); // "letzte N" nur, wenn es mehr als N gibt (sonst = alle)
+  html += `<h2 class="section-title">Durchschnittliche Zeichen</h2><div class="table">
+    <div class="tr head"><span class="grow">Posts</span><span class="num">Ø Zeichen</span></div>
+    ${rows.map((x) => `<div class="tr"><span class="grow">letzte ${x.k}</span><span class="num">${fmtNum(x.avg)}</span></div>`).join('')}
+    <div class="tr"><span class="grow">alle (${fmtNum(s.withChars)})</span><span class="num">${fmtNum(s.avg)}</span></div>
+    ${s.avgWords != null ? `<div class="tr"><span class="grow">Ø Wörter pro Post<br><small>aus ${posts_(s.withWords)} mit gespeichertem Text</small></span><span class="num">${fmtNum(s.avgWords)}</span></div>` : ''}
+  </div>`;
+
+  // Verlauf
+  const tl = ST.timeline(items, ui.statPeriod);
+  const metric = ui.statMetric;
+  const data = tl.map((b) => ({ label: b.label, value: metric === 'chars' ? b.chars : b.posts, tip: `${b.long}: ${posts_(b.posts)} · ${fmtNum(b.chars)} Zeichen` }));
+  html += `<h2 class="section-title">Verlauf</h2>
+    ${seg('statPeriod', Object.entries(ST.PERIODS), ui.statPeriod)}
+    <div class="row" style="margin:8px 0">${seg('statMetric', [['posts', 'Anzahl Posts'], ['chars', 'Zeichen']], metric)}</div>
+    <div class="card">${barChart(data, Math.ceil(data.length / 6))}
+    ${dataTable(['Zeitraum', 'Posts', 'Zeichen'], tl.slice().reverse().map((b) => [b.long, fmtNum(b.posts), fmtNum(b.chars)]))}</div>`;
+
+  // pro Charakter
+  if (!ch) {
+    const per = new Map();
+    for (const i of items) {
+      const e = per.get(i.p.characterId) || { posts: 0, chars: 0, withChars: 0, last: null };
+      e.posts++; e.chars += i.chars; if (i.chars > 0) e.withChars++; e.last = i.date;
+      per.set(i.p.characterId, e);
+    }
+    const list = [...per.entries()].sort((a, b) => b[1].posts - a[1].posts);
+    html += `<h2 class="section-title">Pro Charakter</h2><div class="table">
+      <div class="tr head"><span class="grow">Charakter</span><span class="num">Posts</span><span class="num">Ø Zeichen</span></div>
+      ${list.map(([id, e]) => { const c = L.chars.get(id); return `<a class="tr" data-act="setUi" data-key="statChar" data-val="${h(id)}">
+        ${c ? `<i class="dot" style="--c:${h(colorOf(L.player(c)))}"></i>` : ''}<span class="grow">${h(c?.name || 'Unbekannt')}<br><small>zuletzt ${e.last.toLocaleDateString('de-DE')}</small></span>
+        <span class="num">${fmtNum(e.posts)}</span><span class="num">${fmtNum(e.withChars ? Math.round(e.chars / e.withChars) : null)}</span></a>`; }).join('')}
+    </div>`;
+  }
+
+  // Wochentage
+  html += `<h2 class="section-title">Wochentage</h2><div class="card">
+    ${barChart(s.weekdays.map((v, i) => ({ label: ST.WEEKDAYS[i], value: v, tip: `${ST.WEEKDAYS[i]}: ${posts_(v)}` })))}
+    ${dataTable(['Tag', 'Posts'], s.weekdays.map((v, i) => [ST.WEEKDAYS[i], fmtNum(v)]))}</div>`;
+
+  // Fakten
+  const sceneCounts = new Map();
+  const partnerCounts = new Map();
+  for (const i of items) {
+    if (!i.p.sceneId) continue;
+    sceneCounts.set(i.p.sceneId, (sceneCounts.get(i.p.sceneId) || 0) + 1);
+    const sc = find('scenes', i.p.sceneId);
+    if (sc) for (const p of M.sceneInfo(sc, L).partners) partnerCounts.set(p.id, (partnerCounts.get(p.id) || 0) + 1);
+  }
+  const top = (m) => [...m.entries()].sort((a, b) => b[1] - a[1])[0];
+  const topScene = top(sceneCounts), topPartner = top(partnerCounts);
+  const postLink = (i) => `<a href="#/post/${encodeURIComponent(i.p.id)}">${fmtNum(i.chars)} Zeichen</a> <small>(${h(L.chars.get(i.p.characterId)?.name || '?')}, ${i.date.toLocaleDateString('de-DE')})</small>`;
+  const facts = [
+    s.longest && ['Längster Post', postLink(s.longest)],
+    s.shortest && s.withChars > 1 && ['Kürzester Post', postLink(s.shortest)],
+    s.busiest && ['Aktivster Monat', `${h(s.busiest.label)} <small>(${s.busiest.count} Posts)</small>`],
+    ['Längste Serie', `${s.bestStreak} ${s.bestStreak === 1 ? 'Tag' : 'Tage'} am Stück`],
+    ['Aktuelle Serie', `${s.currentStreak} ${s.currentStreak === 1 ? 'Tag' : 'Tage'}`],
+    topScene && ['Meiste Posts in', `<a href="#/thread/${encodeURIComponent(topScene[0])}">${h(sceneTitle(topScene[0]))}</a> <small>(${topScene[1]})</small>`],
+    topPartner && who === 'me' && ['Häufigster Partner', `<i class="dot" style="--c:${h(colorOf(L.people.get(topPartner[0])))}"></i> ${h(L.people.get(topPartner[0])?.name)} <small>(${topPartner[1]} Posts)</small>`],
+    s.first && ['Erster Post', s.first.toLocaleDateString('de-DE')],
+  ].filter(Boolean);
+  html += `<h2 class="section-title">Rekorde & Fakten</h2><div class="card"><dl class="fields">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
+  return html;
+}
+
+// Balken antippen bzw. mit der Maus darüberfahren zeigt den Wert
+function showBarTip(bar) {
+  const chart = bar.closest('.chart');
+  chart.querySelectorAll('.bar.on').forEach((b) => b.classList.remove('on'));
+  bar.classList.add('on');
+  chart.querySelector('.chart-tip').textContent = bar.dataset.tip;
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('.chart .bar'); if (b) showBarTip(b); });
+document.addEventListener('mouseover', (e) => { const b = e.target.closest('.chart .bar'); if (b) showBarTip(b); });
+
+// ---------- Nachfrage nach „Gepostet ✓“ ----------
+function postedDialog(sc, I) {
+  return new Promise((resolve) => {
+    const ch = I.current;
+    const drafts = livePosts().filter((p) => p.status === 'draft' && p.sceneId === sc.id && (!p.characterId || p.characterId === ch.id));
+    dlg.innerHTML = `
+    <form class="form" novalidate>
+      <header><h2>Gepostet mit ${h(ch.name)}</h2><button type="button" class="icon-btn" data-x title="Abbrechen">✕</button></header>
+      <div class="body">
+        <p class="meta">„${h(sc.title || 'Szene')}“: Möchtest du den Post fürs Archiv und die Statistik festhalten?</p>
+        ${drafts.length ? `<div class="field"><label for="pd_draft">Entwurf übernehmen</label><select id="pd_draft">
+          <option value="">— keinen Entwurf —</option>${drafts.map((d, i) => `<option value="${d.id}" ${i === 0 ? 'selected' : ''}>${h(snippet(d.text, 50) || 'leer')} (${fmtNum(M.postCount(d, S).chars)} Z.)</option>`).join('')}</select></div>` : ''}
+        <div id="pd_new" ${drafts.length ? 'hidden' : ''}>
+          <div class="field"><label for="pd_text">Post einfügen</label><textarea id="pd_text" rows="6" placeholder="Text hier einfügen …"></textarea><small id="pd_count"></small></div>
+          <div class="field"><label for="pd_chars">… oder nur die Zeichenanzahl</label><input type="number" id="pd_chars" min="0" inputmode="numeric"></div>
+        </div>
+        <label class="check" style="margin-bottom:2px"><input type="checkbox" id="pd_never"> Nicht mehr nachfragen</label>
+        <small>Wieder einschaltbar unter Mehr → Einstellungen.</small>
+      </div>
+      <footer><span class="spacer"></span><button type="button" class="btn" data-skip>Nur weitergeben</button><button type="submit" class="btn primary">Speichern</button></footer>
+    </form>`;
+    const $ = (id) => dlg.querySelector('#' + id);
+    const finish = (val) => { if ($('pd_never').checked) S.settings.askOnPost = false; dlg.close(); resolve(val); };
+    $('pd_draft')?.addEventListener('change', (e) => { $('pd_new').hidden = !!e.target.value; });
+    $('pd_text').addEventListener('input', (e) => { const n = M.countText(e.target.value, S.settings.ignoreTags); $('pd_count').textContent = e.target.value ? `${fmtNum(n.chars)} Zeichen · ${fmtNum(n.words)} Wörter` : ''; });
+    dlg.querySelector('[data-x]').onclick = () => { dlg.close(); resolve(null); };
+    dlg.querySelector('[data-skip]').onclick = () => finish({});
+    dlg.querySelector('form').onsubmit = (e) => {
+      e.preventDefault();
+      const draftId = $('pd_draft')?.value;
+      if (draftId) return finish({ draftId });
+      const text = $('pd_text').value;
+      const chars = $('pd_chars').value === '' ? null : Number($('pd_chars').value);
+      finish(text.trim() || chars ? { text, chars } : {});
+    };
+    dlg.oncancel = () => resolve(null); // Esc / Zurück
+    dlg.showModal();
+  });
+}
+
+function viewSettings() {
+  const box = (key, label, hint, on) => `<div class="card"><label class="check" style="margin:0"><input type="checkbox" data-setting="${key}" ${on ? 'checked' : ''}> ${label}</label>${hint ? `<small>${hint}</small>` : ''}</div>`;
+  return {
+    title: 'Einstellungen', tab: 'mehr',
+    html: box('askOnPost', 'Nach „Gepostet ✓“ fragen, ob der Post archiviert werden soll', 'Dann kannst du den Text einfügen, einen Entwurf übernehmen oder nur die Zeichenanzahl angeben.', S.settings.askOnPost !== false)
+      + box('ignoreTags', 'BBCode- und HTML-Tags beim Zählen nicht mitzählen', 'z. B. [b]…[/b], [color=red] oder &lt;i&gt;. Gilt auch rückwirkend für alle gespeicherten Texte.', !!S.settings.ignoreTags),
+  };
+}
+document.addEventListener('change', (e) => {
+  const el = e.target.closest('[data-setting]');
+  if (el) { S.settings[el.dataset.setting] = el.checked; commit('Gespeichert'); }
+});
+
 // ---------- Mehr ----------
 function viewMore() {
   const n = (c) => M.live(S[c]).length;
@@ -483,6 +943,7 @@ function viewMore() {
       <a href="#/foren">🏰 Foren <span class="chev">${n('forums')} ›</span></a>
       <a href="#/felder">🧩 Eigene Felder <span class="chev">›</span></a>
       <a href="#/daten">💾 Sichern, Export & Import <span class="chev">›</span></a>
+      <a href="#/einstellungen">⚙️ Einstellungen <span class="chev">›</span></a>
     </div>
     <p class="muted" style="text-align:center"><small>Plotfolio ${VERSION} · Daten liegen nur auf diesem Gerät</small></p>`,
   };
@@ -599,7 +1060,7 @@ document.addEventListener('change', async (e) => {
   try { parsed = M.parseImport(JSON.parse(await file.text())); } catch { /* unten behandelt */ }
   if (!parsed) return toast('Keine gültige Plotfolio-Datei');
   const n = (c) => M.live(parsed.data[c]).length;
-  const desc = `${n('characters')} Charaktere, ${n('scenes')} Szenen, ${n('people')} Personen, ${n('forums')} Foren`;
+  const desc = `${n('characters')} Charaktere, ${n('scenes')} Szenen, ${n('posts')} Posts, ${n('people')} Personen, ${n('forums')} Foren`;
   const items = [
     { label: 'Zusammenführen (empfohlen)', fn: async () => {
       const r = M.mergeInto(S, parsed.data, { keepMe: !L.me });
@@ -748,19 +1209,77 @@ function openCharForm(c) {
       { key: 'location', label: 'Ort', placeholder: 'Wo hält sich der Charakter auf?' },
       { key: 'group', label: 'Gruppe / Rolle' },
       { key: 'status', label: 'Status', type: 'select', options: Object.entries(M.CHAR_STATUS).map(([value, label]) => ({ value, label })) },
-      { key: 'avatar', label: 'Avatar (Bild-Link)', type: 'url', placeholder: 'https://…' },
+      avatarField(c),
       { key: 'profileUrl', label: 'Profil / Steckbrief (Link)', type: 'url', placeholder: 'https://…' },
       ...extraFieldDefs('characters'),
       { key: 'notes', label: 'Notizen', type: 'textarea' },
     ],
     values: c ? withExtras(c) : { playerId: L.me?.id, forumId: defaultForum(), status: 'active' },
     onSave: async (v) => {
+      const av = v.avatarBox;
+      delete v.avatarBox;
+      v.avatar = av.url;
+      v.avatarData = av.data;
       const saved = M.upsert(S, 'characters', { ...(c ? { id: c.id } : {}), ...splitExtras(v, c) });
       if (!c) location.hash = `#/charakter/${encodeURIComponent(saved.id)}`;
       await commit('Gespeichert');
     },
     onDelete: c ? async () => { M.remove(S, 'characters', c.id); location.hash = '#/charaktere'; await commit('Charakter gelöscht'); } : null,
     deleteText: 'Charakter löschen? Er verschwindet auch aus allen Szenen.',
+  });
+}
+
+/** Avatar: Bild vom Gerät (verkleinert, im Datensatz gespeichert) oder Link. */
+function avatarField(c) {
+  let url = c?.avatar || '';
+  let data = c?.avatarData || '';
+  let box;
+  function draw() {
+    const src = (data.startsWith('data:image/') && data) || safeUrl(url);
+    box.innerHTML = `
+      <div class="row nowrap">
+        ${src ? `<img class="avatar big" src="${h(src)}" alt="" referrerpolicy="no-referrer">` : '<span class="avatar ph big">?</span>'}
+        <div class="grow stack">
+          <label class="btn small center">Bild vom Gerät wählen<input type="file" accept="image/*" hidden data-av-file></label>
+          ${src ? '<button type="button" class="btn small danger" data-av-rm>Bild entfernen</button>' : ''}
+        </div>
+      </div>
+      <input type="url" inputmode="url" data-av-url placeholder="oder Bild-Link: https://…" value="${h(data ? '' : url)}" style="margin-top:6px">`;
+  }
+  return {
+    key: 'avatarBox', label: 'Avatar', type: 'custom',
+    mount(el) {
+      box = el;
+      draw();
+      box.addEventListener('change', async (e) => {
+        if (e.target.matches('[data-av-file]') && e.target.files[0]) {
+          try { data = await resizeImage(e.target.files[0], 192); url = ''; draw(); }
+          catch { toast('Bild konnte nicht gelesen werden'); }
+        }
+        if (e.target.matches('[data-av-url]')) { url = e.target.value.trim(); if (url) data = ''; draw(); }
+      });
+      box.addEventListener('input', (e) => { if (e.target.matches('[data-av-url]')) url = e.target.value.trim(); });
+      box.addEventListener('click', (e) => { if (e.target.closest('[data-av-rm]')) { url = ''; data = ''; draw(); } });
+    },
+    read: () => ({ url: data ? '' : url, data }),
+  };
+}
+
+/** Verkleinert ein Bild quadratisch (mittig zugeschnitten) und gibt eine JPEG-Data-URL zurück. */
+function resizeImage(file, size) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const src = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(img.naturalWidth, img.naturalHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      canvas.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(src);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(src); reject(new Error('Bild')); };
+    img.src = src;
   });
 }
 

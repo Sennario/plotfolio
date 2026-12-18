@@ -4,8 +4,9 @@
 // als "Grabstein" erhalten, damit das Zusammenführen von Importen Löschungen kennt).
 // Eigene Felder stehen in eintrag.extra[feldId].
 
-export const SCHEMA = 1;
-export const COLLECTIONS = ['people', 'forums', 'characters', 'scenes'];
+export const SCHEMA = 2;
+export const COLLECTIONS = ['people', 'forums', 'characters', 'scenes', 'posts'];
+// Post: { sceneId, characterId, writtenAt, text, manualChars, status: 'draft'|'posted', responseDays }
 
 export const CHAR_STATUS = { active: 'Aktiv', paused: 'Pausiert', inactive: 'Inaktiv' };
 export const SCENE_STATE = { mine: 'Ich bin dran', waiting: 'Warte', done: 'Erledigt' };
@@ -13,7 +14,7 @@ export const FIELD_TYPES = { text: 'Text', textarea: 'Langer Text', number: 'Zah
 export const PALETTE = ['#8b6cff', '#e5484d', '#f5a524', '#30a46c', '#0091ff', '#d6409f', '#12a594', '#ff8b3e', '#7c66dc', '#978365'];
 
 export function emptyState() {
-  return { schema: SCHEMA, people: [], forums: [], characters: [], scenes: [], settings: { fields: { characters: [], scenes: [] } } };
+  return { schema: SCHEMA, people: [], forums: [], characters: [], scenes: [], posts: [], settings: { fields: { characters: [], scenes: [] }, askOnPost: true, ignoreTags: false } };
 }
 
 /** Bringt geladene/importierte Daten in die aktuelle Form (auch für spätere Schema-Änderungen). */
@@ -22,7 +23,7 @@ export function normalize(raw) {
   if (!raw || typeof raw !== 'object') return s;
   for (const c of COLLECTIONS) s[c] = Array.isArray(raw[c]) ? raw[c].filter((x) => x && x.id) : [];
   const f = raw.settings?.fields || {};
-  s.settings = { ...(raw.settings || {}), fields: { characters: f.characters || [], scenes: f.scenes || [] } };
+  s.settings = { ...s.settings, ...(raw.settings || {}), fields: { characters: f.characters || [], scenes: f.scenes || [] } };
   for (const sc of s.scenes) if (!Array.isArray(sc.participants)) sc.participants = [];
   s.schema = SCHEMA;
   return s;
@@ -61,7 +62,9 @@ export function index(S) {
   const player = (c) => (c ? people.get(c.playerId) : undefined);
   const isMineChar = (c) => !!player(c)?.isMe;
   const me = [...people.values()].find((p) => p.isMe);
-  return { people, forums, chars, player, isMineChar, me };
+  const scenePosts = new Map();
+  for (const p of live(S.posts || [])) if (p.status === 'posted' && p.sceneId) scenePosts.set(p.sceneId, (scenePosts.get(p.sceneId) || 0) + 1);
+  return { people, forums, chars, player, isMineChar, me, scenePosts };
 }
 
 /** Ganze Kalendertage zwischen einem ISO-Datum und heute. */
@@ -99,6 +102,29 @@ export function sceneInfo(sc, L) {
   return { parts, idx, current, state, days, forum, deadline, urgency, mine, partners };
 }
 
+/** Teilnehmer in Postreihenfolge, beginnend mit dem, der dran ist. */
+export function turnOrder(I) {
+  if (I.state === 'done' || !I.parts.length) return I.parts;
+  return [...I.parts.slice(I.idx), ...I.parts.slice(0, I.idx)];
+}
+
+// ---------- Posts ----------
+
+/** Zeichen (inkl. Leerzeichen) und Wörter eines Textes. Optional ohne BBCode-/HTML-Tags. */
+export function countText(text, ignoreTags) {
+  let t = text || '';
+  if (ignoreTags) t = t.replace(/\[\/?[a-z*][^\]]*\]/gi, '').replace(/<[^>]+>/g, '');
+  const chars = [...t].length;
+  const trimmed = t.trim();
+  return { chars, words: trimmed ? trimmed.split(/\s+/).length : 0 };
+}
+
+/** Zeichenzahl eines Posts: aus dem Text, sonst die von Hand eingetragene Zahl. */
+export function postCount(p, S) {
+  if (p.text && p.text.trim()) return countText(p.text, S.settings.ignoreTags);
+  return { chars: Number(p.manualChars) || 0, words: null };
+}
+
 /** Reihe geht an den nächsten Charakter; letzter Post = jetzt. */
 export function advance(sc, L) {
   const I = sceneInfo(sc, L);
@@ -124,6 +150,7 @@ export function buildExport(S, L, mode) {
       forums: live(S.forums).filter((f) => fids.has(f.id)),
       characters: chars,
       scenes: [],
+      posts: [],
       settings: { fields: { characters: S.settings.fields.characters, scenes: [] } },
     },
   };
