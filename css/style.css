@@ -300,13 +300,6 @@ details.pnew summary { cursor: pointer; color: var(--accent); }
 .ghead a { color: inherit; text-decoration: none; }
 .editor textarea#pe_text { min-height: 50vh; margin-top: 10px; line-height: 1.5; }
 .editor .counter { margin-top: 6px; font-size: 14px; color: var(--muted); }
-/* Mindestlänge */
-.minprog { margin-top: 6px; color: var(--wait); }
-.minprog.ok { color: var(--done); }
-.minbar { height: 6px; border-radius: 3px; background: var(--card2); overflow: hidden; margin-bottom: 3px; }
-.minbar i { display: block; height: 100%; background: currentColor; border-radius: 3px; transition: width .2s; }
-.mintag { font-size: 12px; font-weight: 600; color: var(--wait); }
-.mintag.ok { color: var(--done); }
 .manual { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); margin-top: 8px; }
 .manual[hidden], #pd_new[hidden] { display: none; }
 .threadpost { border-left: 4px solid var(--c, var(--line)); }

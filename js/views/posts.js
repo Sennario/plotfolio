@@ -10,23 +10,6 @@ export const livePosts = () => M.live(S.posts);
 export function postItem(p) { const n = M.postCount(p, S); return { p, date: new Date(p.writtenAt || p.createdAt), chars: n.chars, words: n.words }; }
 export const sceneTitle = (id) => { const sc = find('scenes', id); return sc ? sc.title || 'Ohne Titel' : 'Ohne Szene'; };
 export function countLabel(p) { const n = M.postCount(p, S); return `${fmtNum(n.chars)} Zeichen${n.words != null ? ` · ${fmtNum(n.words)} Wörter` : ''}`; }
-/** Fortschritt zur Mindestlänge des Forums (leer, wenn das Forum keine vorgibt). */
-export function minProgress(p) {
-  const min = M.minCharsFor(p, S, L);
-  if (!min) return '';
-  const n = M.postCount(p, S).chars;
-  const pct = Math.min(100, Math.round((n / min) * 100));
-  const ok = n >= min;
-  return `<div class="minprog ${ok ? 'ok' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="${min}" aria-valuenow="${n}">
-    <div class="minbar"><i style="width:${pct}%"></i></div>
-    <small>${ok ? `✓ Mindestlänge erreicht (${fmtNum(min)} Zeichen)` : `Noch ${fmtNum(min - n)} Zeichen bis zur Mindestlänge von ${fmtNum(min)}`}</small></div>`;
-}
-/** Kurzer Hinweis für Listen: „zu kurz“, wenn die Mindestlänge fehlt. */
-export function minTag(p) {
-  const min = M.minCharsFor(p, S, L);
-  if (!min) return '';
-  return M.postCount(p, S).chars >= min ? ' <span class="mintag ok">✓</span>' : ` <span class="mintag">zu kurz (${fmtNum(min)})</span>`;
-}
 export const posts_ = (n) => `${fmtNum(n)} ${n === 1 ? 'Post' : 'Posts'}`;
 export function compact(n) { return n >= 10000 ? `${(n / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })}k` : fmtNum(n); }
 export function fmtDays(d) { return d < 1 ? '< 1 Tag' : `${d.toLocaleString('de-DE', { maximumFractionDigits: 1 })} Tage`; }
@@ -66,7 +49,7 @@ export function draftsList() {
     const c = L.chars.get(p.characterId);
     return `<a class="card postcard" href="#/post/${encodeURIComponent(p.id)}">
       <div class="row nowrap">${c ? avatar(c, 'mini') : ''}<div class="grow"><b>${h(sceneTitle(p.sceneId))}</b>
-      <div class="meta">${h(c?.name || '—')} · ${countLabel(p)}${minTag(p)}</div></div></div>
+      <div class="meta">${h(c?.name || '—')} · ${countLabel(p)}</div></div></div>
       ${p.text ? `<div class="preview">${h(snippet(p.text))}</div>` : ''}
       <small>zuletzt bearbeitet ${fmtDateTime(p.updatedAt)}</small></a>`;
   }).join('');
@@ -140,7 +123,6 @@ export function viewPostEditor(r) {
       <textarea id="pe_text" placeholder="${isDraft ? 'Hier schreiben …' : 'Post hier einfügen …'}">${h(p.text || '')}</textarea>
       <div class="card posttext preview-box" id="pe_preview" hidden></div>
       <div class="row counter"><span id="pe_count">${countLabel(p)}</span><span class="spacer"></span><small id="pe_saved"></small></div>
-      <div id="pe_min">${minProgress(p)}</div>
       <label class="manual" id="pe_manualbox" ${(p.text || '').trim() ? 'hidden' : ''}>Ohne Text: Zeichenanzahl direkt eintragen
         <input type="number" id="pe_manual" min="0" inputmode="numeric" value="${h(p.manualChars ?? '')}"></label>
       <div class="row" style="margin-top:12px">
@@ -161,7 +143,6 @@ export function bindEditor(p) {
     scheduleSave();
     $('pe_saved').textContent = 'gespeichert';
     $('pe_count').textContent = countLabel(p);
-    $('pe_min').innerHTML = minProgress(p);
   };
   const showPreview = (on) => {
     $('pe_tab_write').classList.toggle('on', !on);

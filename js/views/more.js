@@ -42,10 +42,10 @@ export function viewForums() {
   return {
     title: 'Foren', tab: 'mehr',
     html: `
-    <p class="muted"><small>Pro Forum: aktuelle Ingame-Zeit, Postingfrist und Mindestzeichen. Ist die Frist fast um, wird die Szene gelb, danach rot.</small></p>
+    <p class="muted"><small>Pro Forum: aktuelle Ingame-Zeit und Postingfrist. Ist die Frist fast um, wird die Szene gelb, danach rot.</small></p>
     ${forums.length ? `<div class="list">${forums.map((f) => `
       <button class="li" data-act="editForum" data-id="${f.id}"><span class="grow">${h(f.name)}<br>
-        <small>${[f.ingameDate && `Ingame: ${f.ingameDate}`, f.deadlineDays && `Frist: ${f.deadlineDays} Tage`, f.minChars && `mind. ${Number(f.minChars).toLocaleString('de-DE')} Zeichen`].filter(Boolean).map(h).join(' · ') || 'keine Angaben'}</small></span><span class="chev">›</span></button>`).join('')}</div>`
+        <small>${[f.ingameDate && `Ingame: ${f.ingameDate}`, f.deadlineDays && `Frist: ${f.deadlineDays} Tage`].filter(Boolean).map(h).join(' · ') || 'keine Angaben'}</small></span><span class="chev">›</span></button>`).join('')}</div>`
       : '<div class="empty">Noch kein Forum angelegt.</div>'}
     <button class="fab" data-act="newForum" title="Neues Forum">+</button>`,
   };

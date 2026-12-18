@@ -22,7 +22,7 @@ export function viewWelcome() {
       <div class="field"><label for="ob_deadline">Postingfrist in Tagen (optional)</label><input id="ob_deadline" type="number" min="1" inputmode="numeric"></div>
       <button class="btn primary" data-act="onboard">Los geht's</button>
       <p><small>Schon Daten von einem anderen Gerät? <a href="#" data-act="importData">Sicherung importieren</a></small></p>
-      <input type="file" id="importFile" accept=".json,.txt,application/json,text/plain" hidden>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
     </div>`,
   };
 }
@@ -55,7 +55,7 @@ export function viewStart() {
 
   const backupDays = ui.lastExport ? M.daysSince(ui.lastExport) : null;
   if (S.characters.length && (backupDays == null || backupDays >= 14)) {
-    html += `<div class="hint warn" style="margin-top:12px">${backupDays == null ? 'Du hast noch keine Sicherung erstellt.' : `Letzte Sicherung ${daysLabel(backupDays)}.`} <a href="#/daten" data-act="quickBackup">Jetzt sichern</a></div>`;
+    html += `<div class="hint warn" style="margin-top:12px">${backupDays == null ? 'Du hast noch keine Sicherung erstellt.' : `Letzte Sicherung ${daysLabel(backupDays)}.`} <a href="#/daten">Jetzt sichern</a></div>`;
   }
 
   if (!S.characters.filter((c) => !c.deletedAt).length) {

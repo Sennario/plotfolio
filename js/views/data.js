@@ -28,7 +28,7 @@ export function viewData() {
       <h3>Importieren</h3>
       <p class="meta"><b>Zusammenführen</b> ergänzt neue Einträge und übernimmt neuere Änderungen. <b>Ersetzen</b> stellt eine komplette Sicherung wieder her.</p>
       <button class="btn primary" data-act="importData">Datei wählen …</button>
-      <input type="file" id="importFile" accept=".json,.txt,application/json,text/plain" hidden>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
     </div>
     <div class="card">
       <h3>Speicher</h3>
@@ -45,20 +45,12 @@ export async function exportData(mode, how) {
   const name = mode === 'all' ? `plotfolio-sicherung-${stamp}.json` : `plotfolio-charaktere-${stamp}.json`;
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   if (how === 'share') {
-    // Chrome auf Android teilt keine .json-Dateien: dann als Textdatei (.json.txt), sonst herunterladen
-    const file = [
-      new File([blob], name, { type: 'application/json' }),
-      new File([blob], `${name}.txt`, { type: 'text/plain' }),
-    ].find((f) => navigator.canShare?.({ files: [f] }));
-    if (file) {
-      try { await navigator.share({ files: [file], title: 'Plotfolio-Sicherung' }); }
+    const file = new File([blob], name, { type: 'application/json' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: name }); }
       catch (e) { if (e.name !== 'AbortError') toast('Teilen fehlgeschlagen'); return; }
-    } else {
-      toast('Teilen geht hier nicht, die Datei wird heruntergeladen');
-      how = 'download';
-    }
-  }
-  if (how === 'download') {
+    } else return toast('Teilen wird hier nicht unterstützt');
+  } else {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;

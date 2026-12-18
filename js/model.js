@@ -141,13 +141,6 @@ export function postCount(p, S) {
   return { chars: Number(p.manualChars) || 0, words: null };
 }
 
-/** Mindestzeichen für einen Post: aus dem Forum der Szene, sonst aus dem des Charakters. null = keine Vorgabe. */
-export function minCharsFor(p, S, L) {
-  const sc = p.sceneId && S.scenes.find((x) => x.id === p.sceneId && !x.deletedAt);
-  const forumId = sc?.forumId || L.chars.get(p.characterId)?.forumId;
-  return Number(L.forums.get(forumId)?.minChars) || null;
-}
-
 /** Reihe geht an den nächsten Charakter; letzter Post = jetzt. */
 export function advance(sc, L) {
   const I = sceneInfo(sc, L);

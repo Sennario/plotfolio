@@ -1,7 +1,7 @@
 // Service Worker: macht Plotfolio offline nutzbar.
 // Strategie: erst Netz (damit Updates sofort ankommen), sonst Cache.
 // Bei jeder neuen Version CACHE hochzählen.
-const CACHE = 'plotfolio-0.4.0';
+const CACHE = 'plotfolio-0.3.1';
 const ASSETS = [
   './',
   './index.html',

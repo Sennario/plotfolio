@@ -116,7 +116,6 @@ export function openForumForm(f) {
       { key: 'url', label: 'Link', type: 'url', placeholder: 'https://…' },
       { key: 'ingameDate', label: 'Aktuelle Ingame-Zeit', placeholder: 'z. B. März 1890 oder Winter, Jahr 3' },
       { key: 'deadlineDays', label: 'Postingfrist (Tage)', type: 'number' },
-      { key: 'minChars', label: 'Mindestzeichen pro Post', type: 'number', hint: 'Der Editor zeigt dann, wie viel noch fehlt. Leer lassen, wenn es keine Vorgabe gibt.' },
       { key: 'notes', label: 'Notizen', type: 'textarea' },
     ],
     values: f || {},

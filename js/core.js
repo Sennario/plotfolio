@@ -28,7 +28,7 @@ export const ui = Object.assign(
     postsTab: 'drafts', arcWho: 'me', arcChar: '', arcGroup: 'scene',
     statWho: 'me', statChar: '', statRange: 'all', statPeriod: 'month', statMetric: 'posts',
     theme: 'auto', accent: null,
-    lastSeenVersion: null, showChangelog: true, appBadge: true,
+    lastSeenVersion: null, showChangelog: true,
   },
   safeJson(localStorage.getItem(UI_KEY)),
   { charSearch: '' } // Suche gilt nur bis zum nächsten Start

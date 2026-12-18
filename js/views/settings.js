@@ -1,7 +1,6 @@
 // Einstellungen, Designs und Changelog.
 import { VERSION, CHANGELOG } from '../changelog.js';
-import * as M from '../model.js';
-import { S, afterRender, commit, dlg, h, render, saveUi, toast, ui } from '../core.js';
+import { S, commit, dlg, h, render, saveUi, toast, ui } from '../core.js';
 
 // ---------- Changelog & Version ----------
 export function versionFooter() {
@@ -107,49 +106,11 @@ export function viewSettings() {
     html: themeSection() + '<h2 class="section-title">Posts</h2>' + box('askOnPost', 'Nach „Gepostet ✓“ fragen, ob der Post archiviert werden soll', 'Dann kannst du den Text einfügen, einen Entwurf übernehmen oder nur die Zeichenanzahl angeben.', S.settings.askOnPost !== false)
       + box('ignoreTags', 'BBCode- und HTML-Tags beim Zählen nicht mitzählen', 'z. B. [b]…[/b], [color=red] oder &lt;i&gt;. Gilt auch rückwirkend für alle gespeicherten Texte.', !!S.settings.ignoreTags)
       + `<h2 class="section-title">App</h2>
-      ${badgeSetting()}
       <div class="card"><label class="check" style="margin:0"><input type="checkbox" id="cl_show" ${ui.showChangelog !== false ? 'checked' : ''}> Nach einem Update die Neuigkeiten anzeigen</label>
         <small>Gilt nur auf diesem Gerät. <a href="#/changelog">Alle Neuigkeiten ansehen</a></small></div>
       ${versionFooter()}`,
   };
 }
-// ---------- Zahl am App-Symbol ----------
-const badgeSupported = () => 'setAppBadge' in navigator;
-// iPhone/iPad zeigen die Zahl nur, wenn die App Mitteilungen senden darf
-const needsPermission = () => 'Notification' in window && Notification.permission !== 'granted';
-
-/** Setzt die Zahl am App-Symbol auf die Szenen, in denen ich dran bin. */
-export function updateAppBadge() {
-  if (!badgeSupported() || !S) return;
-  const L = M.index(S);
-  const n = ui.appBadge === false ? 0 : M.live(S.scenes).filter((sc) => M.sceneInfo(sc, L).state === 'mine').length;
-  (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
-}
-afterRender.push(updateAppBadge);
-
-function badgeSetting() {
-  if (!badgeSupported()) {
-    return `<div class="card"><b>Zahl am App-Symbol</b><small>Wird von diesem Gerät nicht unterstützt. Das klappt auf dem iPhone/iPad
-      (App über „Zum Home-Bildschirm“ installiert, ab iOS 16.4) und am PC mit Chrome oder Edge, auf Android leider nicht.</small></div>`;
-  }
-  const blocked = 'Notification' in window && Notification.permission === 'denied';
-  return `<div class="card"><label class="check" style="margin:0"><input type="checkbox" id="badge_on" ${ui.appBadge !== false ? 'checked' : ''}>
-    Zahl am App-Symbol: in wie vielen Szenen ich dran bin</label>
-    <small>${blocked ? 'Mitteilungen sind für Plotfolio blockiert. Erlaube sie in den Einstellungen des Geräts, damit die Zahl erscheint.'
-      : 'Auf dem iPhone fragt die App beim Einschalten, ob sie Mitteilungen senden darf. Ohne diese Erlaubnis zeigt iOS keine Zahl an. Plotfolio verschickt selbst keine Mitteilungen.'}</small></div>`;
-}
-document.addEventListener('change', async (e) => {
-  if (e.target.id !== 'badge_on') return;
-  ui.appBadge = e.target.checked;
-  saveUi();
-  if (ui.appBadge && needsPermission() && Notification.permission === 'default') {
-    try { await Notification.requestPermission(); } catch { /* ältere Browser */ }
-  }
-  updateAppBadge();
-  render();
-  toast(ui.appBadge ? 'Zahl am App-Symbol eingeschaltet' : 'Zahl am App-Symbol ausgeschaltet');
-});
-
 document.addEventListener('change', (e) => {
   const el = e.target.closest('[data-setting]');
   if (el) { S.settings[el.dataset.setting] = el.checked; commit('Gespeichert'); }

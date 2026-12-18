@@ -130,15 +130,6 @@ group('Zeichen zählen', () => {
   test('Tags mit Wert, Listen und Linien werden entfernt', () => {
     eq(M.stripTags('[color=#f00]rot[/color][list][*]a[*]b[/list][hr][quote="Ben"]x[/quote]'), 'rotabx');
   });
-  test('Mindestzeichen: Forum der Szene, sonst Forum des Charakters', () => {
-    const S = fixture(); S.forums[0].minChars = '1500';
-    S.forums.push({ id: 'f2', name: 'Anderes', minChars: 800, createdAt: T1, updatedAt: T1 });
-    S.scenes[0].forumId = 'f2';
-    const L = M.index(S);
-    eq(M.minCharsFor({ sceneId: 's1', characterId: 'c1' }, S, L), 800);
-    eq(M.minCharsFor({ sceneId: '', characterId: 'c1' }, S, L), 1500);
-    eq(M.minCharsFor({ sceneId: 'gibtsnicht', characterId: 'unbekannt' }, S, L), null);
-  });
   test('Text vor Handeingabe, sonst Handeingabe', () => {
     const S = M.emptyState();
     eq(M.postCount({ text: 'abc', manualChars: 999 }, S).chars, 3);

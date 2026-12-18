@@ -38,8 +38,6 @@ Object.assign(actions, {
   newField: (d) => openFieldForm(d.coll, null),
   editField: (d) => openFieldForm(d.coll, S.settings.fields[d.coll].find((f) => f.id === d.id)),
   exportData: (d) => exportData(d.mode, d.how),
-  // Ein Tipp von der Startseite: Teilen-Menü öffnen (am PC ohne Teilen: herunterladen)
-  quickBackup: () => exportData('all', navigator.canShare ? 'share' : 'download'),
   importData: () => document.getElementById('importFile').click(),
   newPost: (d) => newPost(d),
   markPosted: (d) => markPosted(d.id),
