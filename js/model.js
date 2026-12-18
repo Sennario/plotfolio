@@ -112,9 +112,18 @@ export function turnOrder(I) {
 
 // ---------- Posts ----------
 
-/** Entfernt BBCode- und HTML-Tags (für Zählung und Vorschautexte). */
+/**
+ * Entfernt BBCode- und HTML-Tags (für Zählung und Vorschautexte).
+ * Ein BBCode-Tag ist: ein Ende-Tag [/x], ein Tag mit Wert [x=…], ein Einzel-Tag ([*], [hr], [br])
+ * oder ein Start-Tag, zu dem es ein Ende-Tag gibt. So bleibt Erzähltext wie „[leise]“ stehen.
+ */
 export function stripTags(text) {
-  return (text || '').replace(/\[\/?[a-z*][^\]]*\]/gi, '').replace(/<[^>]+>/g, '');
+  const t = text || '';
+  const closed = new Set([...t.matchAll(/\[\/([a-z][a-z0-9]*)\s*\]/gi)].map((m) => m[1].toLowerCase()));
+  return t
+    .replace(/\[(\/?)([a-z][a-z0-9]*|\*)(=[^\]]*)?\]/gi, (m, slash, name, val) =>
+      slash || val || /^(\*|hr|br)$/i.test(name) || closed.has(name.toLowerCase()) ? '' : m)
+    .replace(/<\/?[a-z!][^>]*>/gi, '');
 }
 
 /** Zeichen (inkl. Leerzeichen) und Wörter eines Textes. Optional ohne BBCode-/HTML-Tags. */
@@ -130,6 +139,13 @@ export function countText(text, ignoreTags) {
 export function postCount(p, S) {
   if (p.text && p.text.trim()) return countText(p.text, S.settings.ignoreTags);
   return { chars: Number(p.manualChars) || 0, words: null };
+}
+
+/** Mindestzeichen für einen Post: aus dem Forum der Szene, sonst aus dem des Charakters. null = keine Vorgabe. */
+export function minCharsFor(p, S, L) {
+  const sc = p.sceneId && S.scenes.find((x) => x.id === p.sceneId && !x.deletedAt);
+  const forumId = sc?.forumId || L.chars.get(p.characterId)?.forumId;
+  return Number(L.forums.get(forumId)?.minChars) || null;
 }
 
 /** Reihe geht an den nächsten Charakter; letzter Post = jetzt. */

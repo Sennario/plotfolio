@@ -47,6 +47,13 @@ Unten auf der Startseite steht die Versionsnummer, und nach einem Update erschei
 - Zwischen Geräten oder mit Freunden tauschst du Daten per Export-Datei aus (z. B. per Messenger). Beim Import wird
   zusammengeführt, und die jeweils neuere Änderung gewinnt.
 
+## Neu in Version 0.4
+- Mindestzeichen pro Forum mit Fortschrittsbalken im Editor, „zu kurz“-Markierung bei Entwürfen
+- „Jetzt sichern“ öffnet direkt das Teilen-Menü (Ersatz: `.json.txt` bzw. Herunterladen)
+- Zahl am App-Symbol (Szenen, in denen ich dran bin) – iOS/iPadOS ab 16.4 und Desktop
+- Zählen: Erzähltext in eckigen Klammern („[leise]“) bleibt stehen, nur echter BBCode wird entfernt
+- Code in Module aufgeteilt, automatische Tests (`tests/`)
+
 ## Neu in Version 0.3
 - Zeichen werden standardmäßig **ohne BBCode/HTML** gezählt (bestehende Daten werden einmalig umgestellt)
 - Posts werden formatiert angezeigt (BBCode und HTML: fett, kursiv, Farben, Größen, Zitate, Listen, Links, Bilder, Spoiler).
@@ -82,11 +89,20 @@ python -m http.server 8765 --directory .
 Dann http://localhost:8765 öffnen.
 
 ## Aufbau
-Kein Build-Schritt, reines HTML/CSS/JavaScript.
+Kein Build-Schritt, reines HTML/CSS/JavaScript (ES-Module).
 - `index.html`: Grundgerüst
-- `js/app.js`: Oberfläche, Formulare, Export/Import
+- `js/app.js`: Einstieg – trägt Ansichten und Aktionen ein, startet die App
+- `js/core.js`: Zustand, Anzeige-Einstellungen, Hilfsfunktionen, Zeichnen (importiert keine Ansichten)
+- `js/views/*.js`: eine Datei pro Bereich (Start, Szenen, Charaktere, Posts, Statistik, Einstellungen, Mehr, Daten)
+- `js/forms.js`: Dialoge und Formulare
 - `js/model.js`: Datenmodell, wer ist dran, Fristen, Zeichen zählen, Zusammenführen
 - `js/stats.js`: Statistik-Berechnungen (Zeiträume, Durchschnitte, Serien)
+- `js/bbcode.js`: BBCode/HTML sicher darstellen
+- `js/changelog.js`: Neuigkeiten; der oberste Eintrag ist die Versionsnummer
 - `js/db.js`: Speichern in IndexedDB
-- `sw.js`: Offline-Fähigkeit. **Bei jeder neuen Version oben in `js/changelog.js` einen Eintrag ergänzen (daraus kommt die Versionsnummer) und `CACHE` in `sw.js` erhöhen.**
+- `sw.js`: Offline-Fähigkeit. **Bei jeder neuen Version oben in `js/changelog.js` einen Eintrag ergänzen und `CACHE` in `sw.js` erhöhen.** Neue JS-Dateien in `ASSETS` eintragen.
 - `tools/make_icons.py`: erzeugt die Icons in `icons/`
+
+## Tests
+`tests/index.html` im Browser öffnen (lokal: http://localhost:8765/tests/). Geprüft werden Datenmodell,
+Zusammenführen, Zählen, Statistik und die Reinigung von Posts. Vor jedem Hochladen laufen lassen.

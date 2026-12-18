@@ -3,6 +3,18 @@
 
 export const CHANGELOG = [
   {
+    version: '0.4.0',
+    date: '2026-12-19',
+    title: 'Mindestzeichen, schnelles Sichern & Zahl am App-Symbol',
+    items: [
+      'Mindestzeichen pro Forum (Mehr → Foren): Der Editor zeigt mit einem Balken, wie viel noch fehlt. Entwürfe, die zu kurz sind, sind markiert.',
+      '„Jetzt sichern“ auf der Startseite öffnet direkt das Teilen-Menü. So landet die Sicherung mit einem Tipp in Drive, WhatsApp, Discord oder per Mail.',
+      'Zahl am App-Symbol: zeigt, in wie vielen Szenen du dran bist (iPhone/iPad und PC; auf Android leider nicht möglich). Einstellbar unter Mehr → Einstellungen.',
+      'Eckige Klammern im Erzähltext wie „[leise]“ werden jetzt mitgezählt. Nur echter BBCode fällt aus der Zählung.',
+      'Unter der Haube: Code aufgeräumt und automatische Tests ergänzt.',
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-12-18',
     title: 'Formatierte Posts & Designs',

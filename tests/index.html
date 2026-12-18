@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plotfolio – Tests</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; margin: 20px; background: #f6f4fb; color: #1d1830; }
+    h1 { font-size: 20px; }
+    #sum { font-weight: 700; padding: 10px 14px; border-radius: 10px; }
+    #sum.ok { background: #d5f5e3; } #sum.fail { background: #fde0e0; }
+    li { margin: 2px 0; } li.fail { color: #b3261e; font-weight: 600; }
+    pre { white-space: pre-wrap; font-size: 13px; margin: 2px 0 8px 20px; color: #b3261e; }
+    h2 { font-size: 16px; margin: 18px 0 4px; }
+  </style>
+</head>
+<body>
+  <h1>Plotfolio – automatische Tests</h1>
+  <p>Prüft Datenmodell, Zusammenführen, Zählen, Statistik und die Reinigung von Posts. Diese Seite ändert keine App-Daten.</p>
+  <div id="sum">Läuft …</div>
+  <div id="out"></div>
+  <script type="module" src="tests.js"></script>
+</body>
+</html>
