@@ -1,0 +1,170 @@
+// Datenmodell, Hilfsfunktionen und abgeleitete Werte (wer ist dran, Fristen, Zusammenführen).
+//
+// Jeder Eintrag hat: id, createdAt, updatedAt und ggf. deletedAt (gelöschte Einträge bleiben
+// als "Grabstein" erhalten, damit das Zusammenführen von Importen Löschungen kennt).
+// Eigene Felder stehen in eintrag.extra[feldId].
+
+export const SCHEMA = 1;
+export const COLLECTIONS = ['people', 'forums', 'characters', 'scenes'];
+
+export const CHAR_STATUS = { active: 'Aktiv', paused: 'Pausiert', inactive: 'Inaktiv' };
+export const SCENE_STATE = { mine: 'Ich bin dran', waiting: 'Warte', done: 'Erledigt' };
+export const FIELD_TYPES = { text: 'Text', textarea: 'Langer Text', number: 'Zahl', date: 'Datum', url: 'Link', select: 'Auswahl' };
+export const PALETTE = ['#8b6cff', '#e5484d', '#f5a524', '#30a46c', '#0091ff', '#d6409f', '#12a594', '#ff8b3e', '#7c66dc', '#978365'];
+
+export function emptyState() {
+  return { schema: SCHEMA, people: [], forums: [], characters: [], scenes: [], settings: { fields: { characters: [], scenes: [] } } };
+}
+
+/** Bringt geladene/importierte Daten in die aktuelle Form (auch für spätere Schema-Änderungen). */
+export function normalize(raw) {
+  const s = emptyState();
+  if (!raw || typeof raw !== 'object') return s;
+  for (const c of COLLECTIONS) s[c] = Array.isArray(raw[c]) ? raw[c].filter((x) => x && x.id) : [];
+  const f = raw.settings?.fields || {};
+  s.settings = { ...(raw.settings || {}), fields: { characters: f.characters || [], scenes: f.scenes || [] } };
+  for (const sc of s.scenes) if (!Array.isArray(sc.participants)) sc.participants = [];
+  s.schema = SCHEMA;
+  return s;
+}
+
+export function uid() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+export const now = () => new Date().toISOString();
+export const live = (list) => list.filter((x) => !x.deletedAt);
+
+export function upsert(S, coll, data) {
+  const t = now();
+  let obj = data.id && S[coll].find((x) => x.id === data.id);
+  if (obj) Object.assign(obj, data, { updatedAt: t });
+  else {
+    obj = { ...data, id: data.id || uid(), createdAt: t, updatedAt: t };
+    S[coll].push(obj);
+  }
+  return obj;
+}
+
+export function remove(S, coll, id) {
+  const o = S[coll].find((x) => x.id === id);
+  if (!o) return;
+  for (const k of Object.keys(o)) if (k !== 'id' && k !== 'createdAt') delete o[k];
+  o.deletedAt = o.updatedAt = now();
+}
+
+/** Nachschlagetabellen für eine Darstellung. */
+export function index(S) {
+  const people = new Map(live(S.people).map((p) => [p.id, p]));
+  const forums = new Map(live(S.forums).map((f) => [f.id, f]));
+  const chars = new Map(live(S.characters).map((c) => [c.id, c]));
+  const player = (c) => (c ? people.get(c.playerId) : undefined);
+  const isMineChar = (c) => !!player(c)?.isMe;
+  const me = [...people.values()].find((p) => p.isMe);
+  return { people, forums, chars, player, isMineChar, me };
+}
+
+/** Ganze Kalendertage zwischen einem ISO-Datum und heute. */
+export function daysSince(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (isNaN(d)) return null;
+  const a = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const n = new Date();
+  const b = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  return Math.round((b - a) / 864e5);
+}
+
+/** Abgeleiteter Zustand einer Szene. */
+export function sceneInfo(sc, L) {
+  const parts = (sc.participants || []).map((id) => L.chars.get(id)).filter(Boolean);
+  let idx = parts.findIndex((c) => c.id === sc.turnId);
+  if (idx < 0) idx = 0;
+  const current = parts[idx] || null;
+  let state;
+  if (sc.status === 'done') state = 'done';
+  else if (current && L.isMineChar(current)) state = 'mine';
+  else state = 'waiting';
+  const days = daysSince(sc.lastPostAt);
+  const forum = L.forums.get(sc.forumId);
+  const deadline = Number(forum?.deadlineDays) || null;
+  let urgency = null;
+  if (state === 'mine' && deadline && days != null) {
+    if (days >= deadline) urgency = 'over';
+    else if (deadline - days <= 3) urgency = 'soon';
+  }
+  const mine = parts.filter((c) => L.isMineChar(c));
+  const partnerIds = [...new Set(parts.filter((c) => !L.isMineChar(c)).map((c) => c.playerId))];
+  const partners = partnerIds.map((id) => L.people.get(id)).filter(Boolean);
+  return { parts, idx, current, state, days, forum, deadline, urgency, mine, partners };
+}
+
+/** Reihe geht an den nächsten Charakter; letzter Post = jetzt. */
+export function advance(sc, L) {
+  const I = sceneInfo(sc, L);
+  if (!I.parts.length) return;
+  sc.turnId = I.parts[(I.idx + 1) % I.parts.length].id;
+  sc.lastPostAt = now();
+  sc.updatedAt = now();
+}
+
+// ---------- Export / Import ----------
+
+export function buildExport(S, L, mode) {
+  const head = { app: 'plotfolio', schema: SCHEMA, exportedAt: now() };
+  if (mode === 'all') return { ...head, kind: 'full', data: S };
+  const chars = live(S.characters).filter((c) => (mode === 'chars-mine' ? L.isMineChar(c) : true));
+  const pids = new Set(chars.map((c) => c.playerId));
+  const fids = new Set(chars.map((c) => c.forumId));
+  return {
+    ...head,
+    kind: 'characters',
+    data: {
+      people: live(S.people).filter((p) => pids.has(p.id)).map(({ isMe, ...p }) => p),
+      forums: live(S.forums).filter((f) => fids.has(f.id)),
+      characters: chars,
+      scenes: [],
+      settings: { fields: { characters: S.settings.fields.characters, scenes: [] } },
+    },
+  };
+}
+
+/** Prüft eine importierte Datei. Gibt { kind, data } oder null zurück. */
+export function parseImport(json) {
+  if (!json || typeof json !== 'object') return null;
+  if (json.app === 'plotfolio' && json.data) return { kind: json.kind || 'full', data: normalize(json.data) };
+  if (COLLECTIONS.some((c) => Array.isArray(json[c]))) return { kind: 'full', data: normalize(json) };
+  return null;
+}
+
+/**
+ * Führt importierte Daten mit den vorhandenen zusammen.
+ * Neue Einträge kommen dazu, bei gleicher ID gewinnt die neuere Änderung.
+ * "Das bin ich" wird nie aus einer fremden Datei übernommen.
+ */
+export function mergeInto(S, inc, { keepMe = false } = {}) {
+  let added = 0, updated = 0;
+  for (const coll of COLLECTIONS) {
+    for (const item of inc[coll] || []) {
+      if (!item?.id) continue;
+      const cur = S[coll].find((x) => x.id === item.id);
+      if (!cur) {
+        const copy = structuredClone(item);
+        if (coll === 'people' && !keepMe) copy.isMe = false;
+        S[coll].push(copy);
+        if (!item.deletedAt) added++;
+      } else if ((item.updatedAt || '') > (cur.updatedAt || '')) {
+        const isMe = !!cur.isMe;
+        for (const k of Object.keys(cur)) delete cur[k];
+        Object.assign(cur, structuredClone(item));
+        if (coll === 'people') cur.isMe = isMe;
+        updated++;
+      }
+    }
+  }
+  for (const coll of ['characters', 'scenes']) {
+    const mine = S.settings.fields[coll];
+    for (const f of inc.settings?.fields?.[coll] || []) if (f?.id && !mine.some((x) => x.id === f.id)) mine.push(f);
+  }
+  return { added, updated };
+}
