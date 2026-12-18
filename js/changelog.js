@@ -1,0 +1,58 @@
+// Changelog: neueste Version zuerst. Der erste Eintrag bestimmt die Versionsnummer der App.
+// Bei einem Update: hier oben einen Eintrag ergänzen und in sw.js CACHE hochzählen.
+
+export const CHANGELOG = [
+  {
+    version: '0.3.0',
+    date: '2026-12-18',
+    title: 'Formatierte Posts & Designs',
+    items: [
+      'Zeichen werden jetzt standardmäßig ohne BBCode und HTML gezählt. Abschaltbar unter Mehr → Einstellungen.',
+      'Posts werden formatiert angezeigt: fett, kursiv, Farben, Größen, Zitate, Listen, Links, Bilder und Spoiler.',
+      'Der Editor hat einen Umschalter „Text / Vorschau“.',
+      'Neue Designs: Hell, Dunkel, Mitternacht und Einhornkotze 🦄. Dazu eine frei wählbare Grundfarbe.',
+      'Neuigkeiten wie diese erscheinen nach jedem Update einmal. Abschaltbar in den Einstellungen.',
+    ],
+  },
+  {
+    version: '0.2.0',
+    date: '2026-12-18',
+    title: 'Posts, Archiv & Statistik',
+    items: [
+      'Avatare an jeder Szene, in Postreihenfolge. Wer dran ist, steht vorne.',
+      'Avatar-Bilder lassen sich direkt vom Handy auswählen.',
+      'Neuer Bereich „Posts“: Entwürfe schreiben (auch offline), Archiv und Leseansicht pro Szene.',
+      'Nach „Gepostet ✓“ kann der Post gleich archiviert werden: Entwurf übernehmen, Text einfügen oder nur die Zeichenzahl.',
+      'Statistik: Posts, Zeichen, Durchschnitte, Verlauf pro Tag bis Jahr, pro Charakter, Wochentage, Antwortzeit und Rekorde.',
+    ],
+  },
+  {
+    version: '0.1.0',
+    date: '2026-12-18',
+    title: 'Erste Version',
+    items: [
+      'Personen mit eigener Farbe, Foren mit Ingame-Zeit und Postingfrist.',
+      'Charaktere und Szenen mit Postreihenfolge: „Gepostet ✓“ gibt die Reihe weiter.',
+      'Startseite mit „Ich bin dran“, Fristwarnungen und Übersicht pro Charakter und Partner.',
+      'Filtern, gruppieren und sortieren, eigene Felder, Export und Import.',
+    ],
+  },
+];
+
+export const VERSION = CHANGELOG[0].version;
+
+/** Vergleicht Versionsnummern wie "0.10.2" > "0.9.0". */
+export function compareVersions(a, b) {
+  const pa = String(a || '0').split('.').map(Number);
+  const pb = String(b || '0').split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+/** Alle Einträge, die neuer sind als die zuletzt gesehene Version. */
+export function entriesSince(lastSeen) {
+  return CHANGELOG.filter((e) => compareVersions(e.version, lastSeen) > 0);
+}

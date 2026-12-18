@@ -4,7 +4,7 @@
 // als "Grabstein" erhalten, damit das Zusammenführen von Importen Löschungen kennt).
 // Eigene Felder stehen in eintrag.extra[feldId].
 
-export const SCHEMA = 2;
+export const SCHEMA = 3;
 export const COLLECTIONS = ['people', 'forums', 'characters', 'scenes', 'posts'];
 // Post: { sceneId, characterId, writtenAt, text, manualChars, status: 'draft'|'posted', responseDays }
 
@@ -14,7 +14,7 @@ export const FIELD_TYPES = { text: 'Text', textarea: 'Langer Text', number: 'Zah
 export const PALETTE = ['#8b6cff', '#e5484d', '#f5a524', '#30a46c', '#0091ff', '#d6409f', '#12a594', '#ff8b3e', '#7c66dc', '#978365'];
 
 export function emptyState() {
-  return { schema: SCHEMA, people: [], forums: [], characters: [], scenes: [], posts: [], settings: { fields: { characters: [], scenes: [] }, askOnPost: true, ignoreTags: false } };
+  return { schema: SCHEMA, people: [], forums: [], characters: [], scenes: [], posts: [], settings: { fields: { characters: [], scenes: [] }, askOnPost: true, ignoreTags: true } };
 }
 
 /** Bringt geladene/importierte Daten in die aktuelle Form (auch für spätere Schema-Änderungen). */
@@ -25,6 +25,8 @@ export function normalize(raw) {
   const f = raw.settings?.fields || {};
   s.settings = { ...s.settings, ...(raw.settings || {}), fields: { characters: f.characters || [], scenes: f.scenes || [] } };
   for (const sc of s.scenes) if (!Array.isArray(sc.participants)) sc.participants = [];
+  // Ab Schema 3 wird standardmäßig ohne BBCode/HTML gezählt (Wunsch der Nutzer) – ältere Daten einmalig umstellen
+  if ((Number(raw.schema) || 1) < 3) s.settings.ignoreTags = true;
   s.schema = SCHEMA;
   return s;
 }
@@ -110,10 +112,15 @@ export function turnOrder(I) {
 
 // ---------- Posts ----------
 
+/** Entfernt BBCode- und HTML-Tags (für Zählung und Vorschautexte). */
+export function stripTags(text) {
+  return (text || '').replace(/\[\/?[a-z*][^\]]*\]/gi, '').replace(/<[^>]+>/g, '');
+}
+
 /** Zeichen (inkl. Leerzeichen) und Wörter eines Textes. Optional ohne BBCode-/HTML-Tags. */
 export function countText(text, ignoreTags) {
   let t = text || '';
-  if (ignoreTags) t = t.replace(/\[\/?[a-z*][^\]]*\]/gi, '').replace(/<[^>]+>/g, '');
+  if (ignoreTags) t = stripTags(t);
   const chars = [...t].length;
   const trimmed = t.trim();
   return { chars, words: trimmed ? trimmed.split(/\s+/).length : 0 };

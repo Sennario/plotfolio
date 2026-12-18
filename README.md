@@ -3,6 +3,14 @@
 Companion-App für RPG-Foren: Charaktere, Szenen und Postingpartner im Blick.
 Läuft als **PWA** (Web-App) auf Android, iOS und am PC. Alle Daten bleiben lokal auf dem Gerät.
 
+## Neu in Version 0.3
+- Zeichen werden standardmäßig **ohne BBCode/HTML** gezählt (bestehende Daten werden einmalig umgestellt)
+- Posts werden formatiert angezeigt (BBCode und HTML: fett, kursiv, Farben, Größen, Zitate, Listen, Links, Bilder, Spoiler).
+  Der Text wird dabei gereinigt (`js/bbcode.js`): keine Skripte, Event-Handler, iframes oder `javascript:`-Links.
+- Editor mit Umschalter **Text / Vorschau**
+- Designs: Automatisch, Hell, Dunkel, Mitternacht, Einhornkotze 🦄 – plus frei wählbare Grundfarbe (gilt pro Gerät)
+- Neuigkeiten (Changelog) unter Mehr, nach jedem Update einmal automatisch angezeigt (abschaltbar); Versionsnummer unten auf der Startseite
+
 ## Neu in Version 0.2
 - Avatare an jeder Szene, in Postreihenfolge – wer dran ist, steht vorne (mit Ring)
 - Avatar-Bild direkt vom Gerät wählbar (wird auf 192 px verkleinert gespeichert)
@@ -36,5 +44,5 @@ Kein Build-Schritt, reines HTML/CSS/JavaScript.
 - `js/model.js`: Datenmodell, wer ist dran, Fristen, Zeichen zählen, Zusammenführen
 - `js/stats.js`: Statistik-Berechnungen (Zeiträume, Durchschnitte, Serien)
 - `js/db.js`: Speichern in IndexedDB
-- `sw.js`: Offline-Fähigkeit. **Bei jeder neuen Version `CACHE` in `sw.js` und `VERSION` in `app.js` erhöhen.**
+- `sw.js`: Offline-Fähigkeit. **Bei jeder neuen Version oben in `js/changelog.js` einen Eintrag ergänzen (daraus kommt die Versionsnummer) und `CACHE` in `sw.js` erhöhen.**
 - `tools/make_icons.py`: erzeugt die Icons in `icons/`

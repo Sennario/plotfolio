@@ -30,6 +30,43 @@
   }
 }
 
+/* ---------- Designs (gewählt unter Mehr → Einstellungen; ohne Auswahl folgt die App dem System) ---------- */
+:root[data-theme="light"] {
+  --bg: #f6f4fb; --card: #ffffff; --card2: #efebf8; --text: #1d1830; --muted: #6c6684; --line: #e2dcef;
+  --accent: #6d4cff; --mine: #e5484d; --wait: #d68a00; --done: #2f9e64; color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #17122b; --card: #221b3d; --card2: #2c2450; --text: #efeafc; --muted: #a49cc4; --line: #3a3163;
+  --accent: #8b6cff; --mine: #ff6b6f; --wait: #f5b43c; --done: #4cc38a; color-scheme: dark;
+}
+:root[data-theme="midnight"] {
+  --bg: #000000; --card: #0c0a12; --card2: #17131f; --text: #ece8f7; --muted: #8f87aa; --line: #221c30;
+  --accent: #8b6cff; --mine: #ff6b6f; --wait: #f5b43c; --done: #4cc38a; color-scheme: dark;
+}
+/* Einhornkotze: absichtlich knallbunt */
+:root[data-theme="unicorn"] {
+  --bg: #fff0fb; --card: rgba(255, 255, 255, .85); --card2: #ffe3f6; --text: #4b1a6b; --muted: #9c3f93; --line: #ffb3e6;
+  --accent: #ff2fb3; --mine: #ff1f5a; --wait: #e67e00; --done: #00a874; color-scheme: light;
+}
+:root[data-theme="unicorn"] body {
+  background: linear-gradient(120deg, #ff9ad5, #ffd36e, #b6ff8a, #7fe3ff, #b28dff, #ff9ad5) fixed;
+  background-size: 400% 400%;
+  animation: unicorn 18s ease infinite;
+  font-family: "Comic Sans MS", "Chalkboard SE", "Comic Neue", cursive, sans-serif;
+}
+@keyframes unicorn { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+@media (prefers-reduced-motion: reduce) { :root[data-theme="unicorn"] body { animation: none; } }
+:root[data-theme="unicorn"] .top { background: linear-gradient(90deg, #ff5fc8, #ffb347, #ffe66d, #7cf29c, #5ec8ff, #b28dff); border-bottom: none; }
+:root[data-theme="unicorn"] .top h1 { color: #fff; text-shadow: 0 1px 3px rgba(120, 0, 90, .6); }
+:root[data-theme="unicorn"] .top h1::after { content: " 🦄✨"; }
+:root[data-theme="unicorn"] .tabs { background: linear-gradient(90deg, #b28dff, #5ec8ff, #7cf29c, #ffe66d, #ffb347, #ff5fc8); border-top: none; }
+:root[data-theme="unicorn"] .tabs a { color: rgba(75, 26, 107, .7); }
+:root[data-theme="unicorn"] .tabs a.active { color: #fff; filter: drop-shadow(0 1px 2px rgba(120, 0, 90, .7)); }
+:root[data-theme="unicorn"] .card, :root[data-theme="unicorn"] .stat, :root[data-theme="unicorn"] .table, :root[data-theme="unicorn"] .list { box-shadow: 0 4px 14px rgba(255, 47, 179, .2); }
+:root[data-theme="unicorn"] .btn.primary, :root[data-theme="unicorn"] .fab { background: linear-gradient(135deg, #ff2fb3, #ff9a3c); border: none; }
+:root[data-theme="unicorn"] .bar i { background: linear-gradient(to top, #ff2fb3, #ffb347, #ffe66d); }
+:root[data-theme="unicorn"] .section-title::before { content: "🌈 "; }
+
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
@@ -267,6 +304,17 @@ details.pnew summary { cursor: pointer; color: var(--accent); }
 .manual[hidden], #pd_new[hidden] { display: none; }
 .threadpost { border-left: 4px solid var(--c, var(--line)); }
 .posttext { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 10px; line-height: 1.55; }
+.posttext img { max-width: 100%; height: auto; border-radius: 6px; }
+.posttext blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--line); background: var(--card2); border-radius: 6px; }
+.posttext blockquote cite { display: block; font-size: 13px; color: var(--muted); font-style: normal; font-weight: 600; }
+.posttext code { font-family: ui-monospace, Consolas, monospace; font-size: 14px; background: var(--card2); padding: 1px 4px; border-radius: 4px; }
+.posttext ul, .posttext ol { margin: 4px 0; padding-left: 22px; white-space: normal; }
+.posttext details { background: var(--card2); border-radius: 6px; padding: 6px 10px; }
+.posttext summary { cursor: pointer; color: var(--muted); }
+.posttext table { border-collapse: collapse; white-space: normal; }
+.posttext td, .posttext th { border: 1px solid var(--line); padding: 4px 6px; }
+.preview-box { min-height: 50vh; margin-top: 10px; }
+.editor textarea[hidden], .preview-box[hidden] { display: none; }
 
 /* ---------- Statistik ---------- */
 .stats.four { grid-template-columns: repeat(2, 1fr); }
@@ -300,6 +348,24 @@ details.tableview td:not(:first-child), details.tableview th:not(:first-child) {
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 #toast button { font: inherit; background: none; border: none; color: #c9b8ff; font-weight: 700; cursor: pointer; }
+
+/* Design-Auswahl */
+.themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; margin-top: 8px; }
+.theme-tile {
+  font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 2px solid var(--line);
+  border-radius: 12px; padding: 6px; cursor: pointer; text-align: center;
+}
+.theme-tile.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.theme-tile .pv { height: 54px; border-radius: 8px; margin-bottom: 6px; display: flex; align-items: flex-end; gap: 4px; padding: 6px; }
+.theme-tile .pv i { flex: 1; height: 16px; border-radius: 4px; }
+.colorrow[hidden] { display: none; }
+
+/* Changelog & Version */
+.changelog h3 { font-size: 16px; }
+.changelog ul { margin: 8px 0 2px; padding-left: 20px; }
+.changelog li { margin-bottom: 4px; }
+.version-footer { text-align: center; font-size: 13px; margin: 20px 0 4px; }
+.version-footer a { color: var(--muted); text-decoration: none; }
 
 .welcome { max-width: 460px; margin: 20px auto; }
 .welcome h2 { font-size: 24px; margin-bottom: 6px; }

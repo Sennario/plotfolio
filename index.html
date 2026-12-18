@@ -13,6 +13,14 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Design sofort setzen, damit beim Start nichts aufblitzt
+    try {
+      var u = JSON.parse(localStorage.getItem('plotfolio-ui') || '{}');
+      if (u.theme && u.theme !== 'auto') document.documentElement.dataset.theme = u.theme;
+      if (u.accent) document.documentElement.style.setProperty('--accent', u.accent);
+    } catch (e) {}
+  </script>
   <title>Plotfolio</title>
 </head>
 <body>

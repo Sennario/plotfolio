@@ -1,8 +1,8 @@
 import { loadState, saveState, requestPersist, isPersisted } from './db.js';
 import * as M from './model.js';
 import * as ST from './stats.js';
-
-const VERSION = '0.2.0';
+import { renderPost } from './bbcode.js';
+import { VERSION, CHANGELOG, compareVersions, entriesSince } from './changelog.js';
 
 let S = null; // gesamter Zustand
 let L = null; // Nachschlagetabellen (pro Darstellung neu)
@@ -20,6 +20,8 @@ const ui = Object.assign(
     charGroup: 'player', charSort: 'name', charStatus: 'active', charPlayer: '', charSearch: '', lastExport: null,
     postsTab: 'drafts', arcWho: 'me', arcChar: '', arcGroup: 'scene',
     statWho: 'me', statChar: '', statRange: 'all', statPeriod: 'month', statMetric: 'posts',
+    theme: 'auto', accent: null,
+    lastSeenVersion: null, showChangelog: true,
   },
   safeJson(localStorage.getItem(UI_KEY)),
   { charSearch: '' } // Suche gilt nur bis zum nächsten Start
@@ -81,7 +83,7 @@ function avatar(c, size = '') {
     : `<span class="avatar ph${cls}" ${style} title="${h(c.name)}">${h(initials(c.name))}</span>`;
 }
 const fmtNum = (n) => (n == null ? '–' : Number(n).toLocaleString('de-DE'));
-function snippet(text, n = 120) { const t = (text || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + ' …' : t; }
+function snippet(text, n = 120) { const t = M.stripTags(text).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + ' …' : t; }
 function fmtDateTime(iso) { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
 function toDateTimeInput(iso) { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; return `${toDateInput(iso)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
 function fromDateTimeInput(v) { if (!v) return null; const d = new Date(v); return isNaN(d) ? null : d.toISOString(); }
@@ -115,9 +117,10 @@ function route() {
   return { name, id: id && decodeURIComponent(id) };
 }
 const views = {
-  start: viewStart, szenen: viewScenes, charaktere: viewChars, charakter: viewCharDetail,
+  start: (r) => { const o = viewStart(r); o.html += versionFooter(); return o; }, szenen: viewScenes, charaktere: viewChars, charakter: viewCharDetail,
   mehr: viewMore, personen: viewPeople, foren: viewForums, felder: viewFields, daten: viewData,
   posts: viewPosts, post: viewPostEditor, thread: viewThread, einstellungen: viewSettings,
+  changelog: viewChangelog,
 };
 function render() {
   L = M.index(S);
@@ -199,6 +202,7 @@ const actions = {
     location.hash = '#/posts';
     await commit('Post gelöscht');
   },
+  setTheme: (d) => { ui.theme = d.val; saveUi(); applyTheme(); render(); },
   persist: async () => { const ok = await requestPersist(); toast(ok ? 'Speicher ist dauerhaft' : 'Browser hat abgelehnt'); render(); },
   onboard: () => onboard(),
 };
@@ -668,7 +672,9 @@ function viewPostEditor(r) {
         <label>${isDraft ? 'Begonnen am' : 'Gepostet am'} <input type="datetime-local" id="pe_date" value="${toDateTimeInput(p.writtenAt)}"></label>
         <label>Status <select id="pe_status"><option value="draft" ${isDraft ? 'selected' : ''}>Entwurf</option><option value="posted" ${isDraft ? '' : 'selected'}>Gepostet (Archiv)</option></select></label>
       </div>
+      <div class="seg" style="margin-top:10px"><button type="button" class="on" id="pe_tab_write">Text</button><button type="button" id="pe_tab_preview">Vorschau</button></div>
       <textarea id="pe_text" placeholder="${isDraft ? 'Hier schreiben …' : 'Post hier einfügen …'}">${h(p.text || '')}</textarea>
+      <div class="card posttext preview-box" id="pe_preview" hidden></div>
       <div class="row counter"><span id="pe_count">${countLabel(p)}</span><span class="spacer"></span><small id="pe_saved"></small></div>
       <label class="manual" id="pe_manualbox" ${(p.text || '').trim() ? 'hidden' : ''}>Ohne Text: Zeichenanzahl direkt eintragen
         <input type="number" id="pe_manual" min="0" inputmode="numeric" value="${h(p.manualChars ?? '')}"></label>
@@ -686,6 +692,15 @@ function viewPostEditor(r) {
 function bindEditor(p) {
   const $ = (id) => document.getElementById(id);
   const touch = () => { p.updatedAt = M.now(); scheduleSave(); $('pe_saved').textContent = 'gespeichert'; };
+  const showPreview = (on) => {
+    $('pe_tab_write').classList.toggle('on', !on);
+    $('pe_tab_preview').classList.toggle('on', on);
+    $('pe_text').hidden = on;
+    $('pe_preview').hidden = !on;
+    if (on) $('pe_preview').innerHTML = p.text?.trim() ? renderPost(p.text) : '<span class="muted">Noch kein Text.</span>';
+  };
+  $('pe_tab_write').addEventListener('click', () => showPreview(false));
+  $('pe_tab_preview').addEventListener('click', () => showPreview(true));
   $('pe_text').addEventListener('input', (e) => {
     p.text = e.target.value;
     $('pe_count').textContent = countLabel(p);
@@ -752,7 +767,7 @@ function viewThread(r) {
         <div class="row nowrap">${c ? avatar(c, 'mini') : ''}<div class="grow"><b>${h(c?.name || 'Unbekannt')}</b>
           <div class="meta">${fmtDateTime(p.writtenAt)} · ${countLabel(p)}</div></div>
           <a class="icon-btn" href="#/post/${encodeURIComponent(p.id)}" title="Bearbeiten">✎</a></div>
-        ${p.text ? `<div class="posttext">${h(p.text)}</div>` : '<p class="muted"><small>Nur die Zeichenanzahl ist erfasst.</small></p>'}
+        ${p.text ? `<div class="posttext">${renderPost(p.text)}</div>` : '<p class="muted"><small>Nur die Zeichenanzahl ist erfasst.</small></p>'}
       </article>`;
     }).join('') || '<div class="empty">Für diese Szene sind noch keine Posts archiviert.</div>'}`,
   };
@@ -919,12 +934,113 @@ function postedDialog(sc, I) {
   });
 }
 
+// ---------- Changelog & Version ----------
+function versionFooter() {
+  return `<p class="version-footer"><a href="#/changelog">Plotfolio ${VERSION} · Neuigkeiten</a></p>`;
+}
+function fmtIsoDay(d) { const [y, m, t] = d.split('-'); return `${Number(t)}.${Number(m)}.${y}`; }
+function changelogEntry(e) {
+  return `<article class="card changelog">
+    <div class="row"><h3 class="grow">Version ${h(e.version)}${e.version === VERSION ? ' <span class="tag">aktuell</span>' : ''}</h3><small>${fmtIsoDay(e.date)}</small></div>
+    ${e.title ? `<div class="meta">${h(e.title)}</div>` : ''}
+    <ul>${e.items.map((i) => `<li>${h(i)}</li>`).join('')}</ul>
+  </article>`;
+}
+function viewChangelog() {
+  return { title: 'Neuigkeiten', tab: 'mehr', html: CHANGELOG.map(changelogEntry).join('') + versionFooter() };
+}
+function showWhatsNew(entries) {
+  dlg.innerHTML = `
+  <div class="form">
+    <header><h2>Neu in Plotfolio ${VERSION} ✨</h2><button type="button" class="icon-btn" data-x title="Schließen">✕</button></header>
+    <div class="body">
+      ${entries.map(changelogEntry).join('')}
+      <label class="check" style="margin-bottom:2px"><input type="checkbox" id="cl_off"> Nach Updates nicht mehr anzeigen</label>
+      <small>Wieder einschaltbar unter Mehr → Einstellungen.</small>
+    </div>
+    <footer><a class="btn" href="#/changelog">Alle Neuigkeiten</a><span class="spacer"></span><button type="button" class="btn primary" data-x>Los geht's</button></footer>
+  </div>`;
+  dlg.querySelectorAll('[data-x]').forEach((b) => (b.onclick = () => dlg.close()));
+  // Beim Schließen (Knopf, Esc, Zurück oder Link) die Auswahl übernehmen
+  dlg.onclose = () => {
+    if (dlg.querySelector('#cl_off')?.checked) { ui.showChangelog = false; saveUi(); }
+    dlg.onclose = null;
+  };
+  dlg.showModal();
+}
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'cl_show') { ui.showChangelog = e.target.checked; saveUi(); toast('Gespeichert'); }
+});
+
+// ---------- Designs ----------
+const THEMES = [
+  { id: 'auto', label: 'Automatisch', pv: ['linear-gradient(135deg,#f6f4fb 50%,#17122b 50%)', '#8b6cff', '#e5484d', '#f5a524'] },
+  { id: 'light', label: 'Hell', pv: ['#f6f4fb', '#6d4cff', '#e5484d', '#d68a00'] },
+  { id: 'dark', label: 'Dunkel', pv: ['#17122b', '#8b6cff', '#ff6b6f', '#f5b43c'] },
+  { id: 'midnight', label: 'Mitternacht', pv: ['#000000', '#8b6cff', '#ff6b6f', '#f5b43c'] },
+  { id: 'unicorn', label: 'Einhornkotze 🦄', pv: ['linear-gradient(120deg,#ff9ad5,#ffd36e,#b6ff8a,#7fe3ff,#b28dff)', '#ff2fb3', '#ffe66d', '#7cf29c'] },
+];
+const ACCENTS = ['#8b6cff', '#0091ff', '#12a594', '#30a46c', '#f5a524', '#ff8b3e', '#e5484d', '#d6409f', '#ff2fb3', '#978365'];
+
+/** Hell oder dunkel? Für lesbare Schrift auf der Akzentfarbe. */
+function isLight(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const lum = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return lum > 0.4;
+}
+
+function applyTheme() {
+  const root = document.documentElement;
+  if (ui.theme && ui.theme !== 'auto') root.dataset.theme = ui.theme; else delete root.dataset.theme;
+  if (ui.accent) {
+    root.style.setProperty('--accent', ui.accent);
+    root.style.setProperty('--accent-text', isLight(ui.accent) ? '#1d1830' : '#ffffff');
+  } else { root.style.removeProperty('--accent'); root.style.removeProperty('--accent-text'); }
+  const bg = ui.theme === 'unicorn' ? '#ff5fc8' : getComputedStyle(root).getPropertyValue('--bg').trim();
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', bg || '#17122b');
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+function themeSection() {
+  return `
+  <h2 class="section-title">Design</h2>
+  <div class="card">
+    <div class="themes">${THEMES.map((t) => `
+      <button type="button" class="theme-tile ${ui.theme === t.id ? 'on' : ''}" data-act="setTheme" data-val="${t.id}">
+        <div class="pv" style="background:${t.pv[0]}">${t.pv.slice(1).map((c) => `<i style="background:${c}"></i>`).join('')}</div>${h(t.label)}</button>`).join('')}
+    </div>
+    <label class="check" style="margin:14px 0 6px"><input type="checkbox" id="acc_on" ${ui.accent ? 'checked' : ''}> Eigene Grundfarbe</label>
+    <div class="colorrow" id="acc_row" ${ui.accent ? '' : 'hidden'}>
+      <input type="color" id="acc_color" value="${h(ui.accent || '#8b6cff')}">
+      ${ACCENTS.map((c) => `<button type="button" class="swatch" style="background:${c}" data-accent="${c}" title="${c}"></button>`).join('')}
+    </div>
+    <small>Die Grundfarbe färbt Knöpfe, Markierungen und Diagramme. Das Design gilt nur auf diesem Gerät.</small>
+  </div>`;
+}
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'acc_on') { ui.accent = e.target.checked ? document.getElementById('acc_color').value : null; saveUi(); applyTheme(); render(); }
+});
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'acc_color') { ui.accent = e.target.value; saveUi(); applyTheme(); }
+});
+document.addEventListener('click', (e) => {
+  const sw = e.target.closest('[data-accent]');
+  if (sw) { ui.accent = sw.dataset.accent; document.getElementById('acc_color').value = sw.dataset.accent; saveUi(); applyTheme(); }
+});
+
 function viewSettings() {
   const box = (key, label, hint, on) => `<div class="card"><label class="check" style="margin:0"><input type="checkbox" data-setting="${key}" ${on ? 'checked' : ''}> ${label}</label>${hint ? `<small>${hint}</small>` : ''}</div>`;
   return {
     title: 'Einstellungen', tab: 'mehr',
-    html: box('askOnPost', 'Nach „Gepostet ✓“ fragen, ob der Post archiviert werden soll', 'Dann kannst du den Text einfügen, einen Entwurf übernehmen oder nur die Zeichenanzahl angeben.', S.settings.askOnPost !== false)
-      + box('ignoreTags', 'BBCode- und HTML-Tags beim Zählen nicht mitzählen', 'z. B. [b]…[/b], [color=red] oder &lt;i&gt;. Gilt auch rückwirkend für alle gespeicherten Texte.', !!S.settings.ignoreTags),
+    html: themeSection() + '<h2 class="section-title">Posts</h2>' + box('askOnPost', 'Nach „Gepostet ✓“ fragen, ob der Post archiviert werden soll', 'Dann kannst du den Text einfügen, einen Entwurf übernehmen oder nur die Zeichenanzahl angeben.', S.settings.askOnPost !== false)
+      + box('ignoreTags', 'BBCode- und HTML-Tags beim Zählen nicht mitzählen', 'z. B. [b]…[/b], [color=red] oder &lt;i&gt;. Gilt auch rückwirkend für alle gespeicherten Texte.', !!S.settings.ignoreTags)
+      + `<h2 class="section-title">App</h2>
+      <div class="card"><label class="check" style="margin:0"><input type="checkbox" id="cl_show" ${ui.showChangelog !== false ? 'checked' : ''}> Nach einem Update die Neuigkeiten anzeigen</label>
+        <small>Gilt nur auf diesem Gerät. <a href="#/changelog">Alle Neuigkeiten ansehen</a></small></div>
+      ${versionFooter()}`,
   };
 }
 document.addEventListener('change', (e) => {
@@ -944,6 +1060,7 @@ function viewMore() {
       <a href="#/felder">🧩 Eigene Felder <span class="chev">›</span></a>
       <a href="#/daten">💾 Sichern, Export & Import <span class="chev">›</span></a>
       <a href="#/einstellungen">⚙️ Einstellungen <span class="chev">›</span></a>
+      <a href="#/changelog">✨ Neuigkeiten (Changelog) <span class="chev">${VERSION} ›</span></a>
     </div>
     <p class="muted" style="text-align:center"><small>Plotfolio ${VERSION} · Daten liegen nur auf diesem Gerät</small></p>`,
   };
@@ -1434,8 +1551,21 @@ function openFieldForm(coll, f) {
 
 // ---------- Start ----------
 async function init() {
-  S = M.normalize(await loadState());
+  const raw = await loadState();
+  S = M.normalize(raw);
+  if (raw && raw.schema !== S.schema) await saveState(S); // Umstellung (z. B. Zählweise) gleich speichern
+  applyTheme();
   render();
+
+  // Nach einem Update einmal die Neuigkeiten zeigen (neue Installationen nicht)
+  if (!raw) { ui.lastSeenVersion = VERSION; saveUi(); }
+  else if (compareVersions(VERSION, ui.lastSeenVersion) > 0) {
+    // Vor 0.3 wurde die Version nicht gemerkt: dann nur den neuesten Eintrag zeigen
+    const entries = ui.lastSeenVersion ? entriesSince(ui.lastSeenVersion) : [CHANGELOG[0]];
+    ui.lastSeenVersion = VERSION;
+    saveUi();
+    if (ui.showChangelog !== false && L.me && entries.length) showWhatsNew(entries);
+  }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 async function updatePersistInfo() {
