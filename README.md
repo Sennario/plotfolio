@@ -3,6 +3,50 @@
 Companion-App für RPG-Foren: Charaktere, Szenen und Postingpartner im Blick.
 Läuft als **PWA** (Web-App) auf Android, iOS und am PC. Alle Daten bleiben lokal auf dem Gerät.
 
+**👉 App öffnen: https://sennario.github.io/plotfolio/**
+
+## Installieren
+
+Plotfolio kommt nicht aus dem Play Store oder App Store. Du öffnest die Seite oben im Browser und legst sie
+auf den Startbildschirm. Danach startet sie wie eine normale App: mit eigenem Symbol, im Vollbild und auch offline.
+
+> ⚠️ Achte darauf, dass du auf **sennario.github.io/plotfolio** bist und nicht auf github.com.
+> Sonst installierst du die GitHub-Seite statt Plotfolio.
+
+### Android (Chrome)
+1. Den Link oben in **Chrome** öffnen.
+2. Oben rechts auf das Menü **⋮** tippen.
+3. **„App installieren“** wählen. Bei manchen Handys heißt der Punkt **„Zum Startbildschirm hinzufügen“** und danach **„Installieren“**.
+   Nicht „Verknüpfung erstellen“ wählen, denn damit öffnet sich nur ein Browser-Tab.
+4. Bestätigen. Plotfolio liegt jetzt bei deinen Apps bzw. auf dem Startbildschirm.
+
+Samsung Internet geht auch: Menü **☰** → **„Seite hinzufügen zu“** → **„Startbildschirm“**.
+
+### iPhone / iPad (Safari)
+1. Den Link oben in **Safari** öffnen. Ab iOS 16.4 geht es auch in Chrome oder Edge, in Safari klappt es aber am zuverlässigsten.
+2. Unten bzw. oben auf das **Teilen-Symbol** tippen (Quadrat mit Pfeil nach oben ⬆️).
+3. Nach unten scrollen und **„Zum Home-Bildschirm“** wählen.
+   Fehlt der Punkt, ganz unten auf **„Aktionen bearbeiten …“** tippen und ihn hinzufügen.
+4. Oben rechts auf **„Hinzufügen“** tippen.
+
+Kein Apple-Konto und keine Freigabe nötig.
+
+### PC (Chrome oder Edge)
+In der Adressleiste rechts auf das Symbol **„App installieren“** klicken (Bildschirm mit Pfeil).
+
+### Updates
+Updates kommen automatisch. App öffnen, ganz schließen und wieder öffnen, dann läuft die neue Version.
+Unten auf der Startseite steht die Versionsnummer, und nach einem Update erscheinen die Neuigkeiten.
+
+### Wichtig zu deinen Daten
+- Alles wird **nur auf deinem Gerät** gespeichert. Es gibt keinen Server und kein Konto.
+- **Sichere regelmäßig** unter *Mehr → Sichern, Export & Import*. Wer die App löscht oder die Website-Daten
+  im Browser leert, löscht auch die Daten in Plotfolio.
+- **iPhone:** Die installierte App und Safari haben **getrennte Speicher**. Nutze also immer die App vom Home-Bildschirm.
+  Daten, die du vorher in Safari angelegt hast, bringst du per Export und Import hinüber.
+- Zwischen Geräten oder mit Freunden tauschst du Daten per Export-Datei aus (z. B. per Messenger). Beim Import wird
+  zusammengeführt, und die jeweils neuere Änderung gewinnt.
+
 ## Neu in Version 0.3
 - Zeichen werden standardmäßig **ohne BBCode/HTML** gezählt (bestehende Daten werden einmalig umgestellt)
 - Posts werden formatiert angezeigt (BBCode und HTML: fett, kursiv, Farben, Größen, Zitate, Listen, Links, Bilder, Spoiler).
