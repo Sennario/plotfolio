@@ -22,7 +22,7 @@ export function viewWelcome() {
       <div class="field"><label for="ob_deadline">Postingfrist in Tagen (optional)</label><input id="ob_deadline" type="number" min="1" inputmode="numeric"></div>
       <button class="btn primary" data-act="onboard">Los geht's</button>
       <p><small>Schon Daten von einem anderen Gerät? <a href="#" data-act="importData">Sicherung importieren</a></small></p>
-      <input type="file" id="importFile" accept=".json,application/json" hidden>
+      <input type="file" id="importFile" accept=".json,.txt,application/json,text/plain" hidden>
     </div>`,
   };
 }

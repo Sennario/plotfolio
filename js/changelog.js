@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    version: '0.3.3',
+    date: '2026-12-19',
+    title: 'Teilen auf Android',
+    items: [
+      'Auf Android wird die Sicherung jetzt als .txt-Datei geteilt. Chrome lehnt .json-Dateien beim Teilen ab.',
+      'Der Import nimmt deshalb auch .txt-Sicherungen an. Der Inhalt ist derselbe.',
+    ],
+  },
+  {
     version: '0.3.2',
     date: '2026-12-19',
     title: 'Sichern klappt immer',

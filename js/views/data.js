@@ -28,7 +28,7 @@ export function viewData() {
       <h3>Importieren</h3>
       <p class="meta"><b>Zusammenführen</b> ergänzt neue Einträge und übernimmt neuere Änderungen. <b>Ersetzen</b> stellt eine komplette Sicherung wieder her.</p>
       <button class="btn primary" data-act="importData">Datei wählen …</button>
-      <input type="file" id="importFile" accept=".json,application/json" hidden>
+      <input type="file" id="importFile" accept=".json,.txt,application/json,text/plain" hidden>
     </div>
     <div class="card">
       <h3>Speicher</h3>
@@ -48,7 +48,12 @@ export async function exportData(mode, how) {
   if (how === 'share') {
     // Klappt das Teilen nicht, wird die Datei stattdessen heruntergeladen. Die Meldung nennt den
     // genauen Fehler, damit sich das Problem auf dem jeweiligen Gerät gezielt beheben lässt.
-    const file = new File([blob], name, { type: 'application/json' });
+    // Chrome auf Android teilt nur bestimmte Endungen und lehnt .json mit „NotAllowedError:
+    // Permission denied“ ab, obwohl canShare zustimmt. Dort deshalb als .txt teilen (Inhalt gleich).
+    const android = /Android/i.test(navigator.userAgent);
+    const file = android
+      ? new File([blob], name.replace(/\.json$/, '.txt'), { type: 'text/plain' })
+      : new File([blob], name, { type: 'application/json' });
     if (!navigator.canShare?.({ files: [file] })) {
       how = 'download';
       note = 'Teilen geht hier nicht, die Datei wurde heruntergeladen';
