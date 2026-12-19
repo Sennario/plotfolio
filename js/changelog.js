@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    version: '0.3.2',
+    date: '2026-12-19',
+    title: 'Sichern klappt immer',
+    items: [
+      'Klappt „Teilen …“ beim Sichern nicht (z. B. auf manchen Android-Handys), wird die Datei automatisch heruntergeladen.',
+      'Die Meldung nennt dann den genauen Fehler. Bitte schickt ihn weiter, damit sich das Teilen gezielt reparieren lässt.',
+    ],
+  },
+  {
     version: '0.3.1',
     date: '2026-12-19',
     title: 'Aufgeräumt',

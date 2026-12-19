@@ -346,6 +346,8 @@ details.tableview td:not(:first-child), details.tableview th:not(:first-child) {
   width: max-content; white-space: nowrap;
   box-shadow: 0 6px 18px rgba(0,0,0,.3);
 }
+/* lange Meldungen (z. B. mit Fehlertext) dürfen umbrechen */
+#toast.long { white-space: normal; width: calc(100vw - 24px); max-width: 480px; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 #toast button { font: inherit; background: none; border: none; color: #c9b8ff; font-weight: 700; cursor: pointer; }
 

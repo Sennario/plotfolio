@@ -64,13 +64,15 @@ export function fromDateInput(v) { if (!v) return null; const [y, m, d] = v.spli
 export const find = (coll, id) => S[coll].find((x) => x.id === id && !x.deletedAt);
 
 export let toastTimer;
-export function toast(msg, undo) {
+/** Kurze Meldung unten. undo: Rückgängig-Knopf, ms: Anzeigedauer (sonst 2,5 s bzw. 5 s mit Rückgängig). */
+export function toast(msg, undo, ms) {
   const t = document.getElementById('toast');
   t.innerHTML = `<span>${h(msg)}</span>${undo ? '<button type="button">Rückgängig</button>' : ''}`;
   if (undo) t.querySelector('button').onclick = () => { t.classList.remove('show'); undo(); };
+  t.classList.toggle('long', String(msg).length > 45);
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), undo ? 5000 : 2500);
+  toastTimer = setTimeout(() => t.classList.remove('show'), ms || (undo ? 5000 : 2500));
 }
 
 export function charChip(c, active) {

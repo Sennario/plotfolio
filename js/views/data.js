@@ -44,13 +44,25 @@ export async function exportData(mode, how) {
   const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const name = mode === 'all' ? `plotfolio-sicherung-${stamp}.json` : `plotfolio-charaktere-${stamp}.json`;
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  let note = 'Export erstellt';
   if (how === 'share') {
+    // Klappt das Teilen nicht, wird die Datei stattdessen heruntergeladen. Die Meldung nennt den
+    // genauen Fehler, damit sich das Problem auf dem jeweiligen Gerät gezielt beheben lässt.
     const file = new File([blob], name, { type: 'application/json' });
-    if (navigator.canShare?.({ files: [file] })) {
+    if (!navigator.canShare?.({ files: [file] })) {
+      how = 'download';
+      note = 'Teilen geht hier nicht, die Datei wurde heruntergeladen';
+    } else {
       try { await navigator.share({ files: [file], title: name }); }
-      catch (e) { if (e.name !== 'AbortError') toast('Teilen fehlgeschlagen'); return; }
-    } else return toast('Teilen wird hier nicht unterstützt');
-  } else {
+      catch (e) {
+        if (e.name === 'AbortError') return; // selbst abgebrochen
+        console.warn('Teilen fehlgeschlagen', e);
+        how = 'download';
+        note = `Teilen fehlgeschlagen (${e.name || 'Fehler'}${e.message ? `: ${e.message}` : ''}). Die Datei wurde heruntergeladen.`;
+      }
+    }
+  }
+  if (how === 'download') {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;
@@ -59,7 +71,7 @@ export async function exportData(mode, how) {
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
   if (mode === 'all') setUi({ lastExport: M.now() });
-  toast('Export erstellt');
+  toast(note, null, note.length > 60 ? 10000 : undefined);
 }
 
 document.addEventListener('change', async (e) => {

@@ -47,6 +47,9 @@ Unten auf der Startseite steht die Versionsnummer, und nach einem Update erschei
 - Zwischen Geräten oder mit Freunden tauschst du Daten per Export-Datei aus (z. B. per Messenger). Beim Import wird
   zusammengeführt, und die jeweils neuere Änderung gewinnt.
 
+## Neu in Version 0.3.2
+- Sichern: Schlägt „Teilen …“ fehl, wird die Datei automatisch heruntergeladen; die Meldung nennt den genauen Fehler
+
 ## Neu in Version 0.3.1
 - Zählen: Erzähltext in eckigen Klammern („[leise]“) bleibt stehen, nur echter BBCode wird entfernt
 - Code in Module aufgeteilt, automatische Tests (`tests/`)
