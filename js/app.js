@@ -12,6 +12,7 @@ import { flushPostSave, markPosted, newPost, viewPostEditor, viewPosts, viewThre
 import { advanceScene, sceneMenu, viewScenes } from './views/scenes.js';
 import { applyTheme, showWhatsNew, versionFooter, viewChangelog, viewSettings } from './views/settings.js';
 import { onboard, viewStart, viewWelcome } from './views/start.js';
+import { viewTimeline } from './views/timeline.js';
 
 // ---------- Ansichten und Aktionen eintragen ----------
 Object.assign(views, {
@@ -19,7 +20,7 @@ Object.assign(views, {
   start: (r) => { const o = viewStart(r); o.html += versionFooter(); return o; }, szenen: viewScenes, charaktere: viewChars, charakter: viewCharDetail,
   mehr: viewMore, personen: viewPeople, foren: viewForums, felder: viewFields, daten: viewData,
   posts: viewPosts, post: viewPostEditor, thread: viewThread, einstellungen: viewSettings,
-  changelog: viewChangelog,
+  changelog: viewChangelog, zeitstrahl: viewTimeline,
 });
 
 Object.assign(actions, {

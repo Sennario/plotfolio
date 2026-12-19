@@ -93,11 +93,6 @@ group('Szenen: wer ist dran', () => {
     M.advance(sc, L); eq(sc.turnId, 'c1');
     eq(M.daysSince(sc.lastPostAt), 0);
   });
-  test('turnOrder stellt den, der dran ist, nach vorn', () => {
-    const S = fixture(); const L = M.index(S); const sc = S.scenes[0];
-    sc.turnId = 'c2';
-    eq(M.turnOrder(M.sceneInfo(sc, L)).map((c) => c.id), ['c2', 'c1']);
-  });
   test('Partner sind die Spieler der fremden Charaktere', () => {
     const S = fixture(); const L = M.index(S);
     eq(M.sceneInfo(S.scenes[0], L).partners.map((p) => p.id), ['ben']);
@@ -314,6 +309,39 @@ group('Posts formatiert anzeigen (Sicherheit)', () => {
   });
   test('Links öffnen sicher in neuem Tab', () => {
     ok(renderPost('[url=https://example.org]x[/url]').includes('rel="noopener noreferrer"'));
+  });
+});
+
+group('Zeitstrahl', () => {
+  const k = (t, fy) => M.ingameKey(t, fy);
+  test('Tag, Monat und Jahr in verschiedenen Schreibweisen', () => {
+    eq(k('12. März 1890'), { key: 18900312, prec: 'day', year: 1890 });
+    eq(k('12.03.1890').key, 18900312);
+    eq(k('3. Mrz 1890').key, 18900303);
+    eq(k('März 1890'), { key: 18900300, prec: 'month', year: 1890 });
+    eq(k('1890'), { key: 18900000, prec: 'year', year: 1890 });
+  });
+  test('Jahreszeiten, Monatsteile und eigene Kalender', () => {
+    eq(k('Herbst 1213').key, 12131000);
+    eq(k('Ende Mai 1890').key, 18900525);
+    eq(k('Winter, Jahr 3').key, 31200);
+    eq(k('44 v. Chr.').year, -44);
+  });
+  test('ohne Jahr gilt das Jahr des Forums, ohne beides kein Datum', () => {
+    eq(k('12. März', 1890).key, 18900312);
+    eq(k('12. März'), null);
+    eq(k('irgendwann nachts'), null);
+    eq(k(''), null);
+  });
+  test('sortiert nach Ingame-Zeit und erkennt Überschneidungen', () => {
+    const forum = { id: 'f', name: 'Nebel', ingameDate: 'März 1890' };
+    const L = { forums: new Map([['f', forum]]) };
+    const sc = (id, ingameDate, participants) => ({ id, ingameDate, participants, forumId: 'f', createdAt: id });
+    const [g] = M.timeline([sc('a', '20. März', ['c1']), sc('b', '2. März 1890', ['c1']), sc('c', '20.03.1890', ['c1', 'c2']), sc('d', 'irgendwann', ['c2'])], L);
+    eq(g.dated.map((x) => x.sc.id), ['b', 'a', 'c']);
+    eq(g.undated.map((x) => x.sc.id), ['d']);
+    eq(g.dated[1].clashes.map((x) => x.scene.id), ['c']);
+    eq(g.dated[0].clashes.length, 0);
   });
 });
 

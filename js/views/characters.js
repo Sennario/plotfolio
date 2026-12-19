@@ -123,7 +123,7 @@ export function viewCharDetail(r) {
     html: `
     <div class="card char" style="--c:${h(colorOf(p))}">${avatar(c, 'big')}<div class="grow"><div class="name" style="font-size:20px">${h(c.name)}</div><div class="meta">${h(p?.name || '')}</div></div></div>
     <div class="card"><dl class="fields">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>
-    <div class="row"><h2 class="section-title grow">Offene Szenen (${open.length})</h2><button class="btn small" data-act="newScene" data-char="${c.id}">+ Szene</button></div>
+    <div class="row"><h2 class="section-title grow">Offene Szenen (${open.length})</h2>${scenes.length ? `<button class="btn small" data-act="go" data-to="#/zeitstrahl" data-patch='${h(JSON.stringify({ tlChar: c.id }))}'>🕰️ Zeitstrahl</button>` : ''}<button class="btn small" data-act="newScene" data-char="${c.id}">+ Szene</button></div>
     ${open.map((x) => sceneCard(x.sc)).join('') || '<div class="empty">Keine offenen Szenen.</div>'}
     ${done.length ? `<details><summary class="section-title" style="cursor:pointer">Erledigte Szenen (${done.length})</summary>${done.map((x) => sceneCard(x.sc)).join('')}</details>` : ''}
     <p><a href="#/charaktere">← Alle Charaktere</a></p>`,

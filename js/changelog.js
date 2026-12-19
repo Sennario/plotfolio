@@ -3,6 +3,17 @@
 
 export const CHANGELOG = [
   {
+    version: '0.5.0',
+    date: '2026-12-20',
+    title: 'Zeitstrahl & feste Postreihenfolge',
+    items: [
+      'Neu: Zeitstrahl (Mehr → Zeitstrahl oder beim Charakter). Er zeigt die Szenen nach Ingame-Zeit, getrennt nach Forum, für alle eigenen Charaktere oder einen einzelnen.',
+      'Erkannt werden z. B. „12. März 1890“, „12.03.1890“, „März 1890“, „Ende Mai 1890“, „Herbst 1213“ und „Winter, Jahr 3“. Fehlt das Jahr, gilt das Jahr des Forums.',
+      'Ist ein Charakter am selben Ingame-Tag in zwei Szenen, weist der Zeitstrahl darauf hin.',
+      'Die Avatare an den Szenen bleiben in ihrer Postreihenfolge stehen. Wer dran ist, wird nur größer angezeigt.',
+    ],
+  },
+  {
     version: '0.3.3',
     date: '2026-12-19',
     title: 'Teilen auf Android',

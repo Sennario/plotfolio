@@ -11,6 +11,7 @@ export function viewMore() {
     html: `
     <div class="list">
       <a href="#/personen">👥 Personen & Farben <span class="chev">${n('people')} ›</span></a>
+      <a href="#/zeitstrahl">🕰️ Zeitstrahl (Ingame-Zeit) <span class="chev">›</span></a>
       <a href="#/foren">🏰 Foren <span class="chev">${n('forums')} ›</span></a>
       <a href="#/felder">🧩 Eigene Felder <span class="chev">›</span></a>
       <a href="#/daten">💾 Sichern, Export & Import <span class="chev">›</span></a>

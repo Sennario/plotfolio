@@ -11,9 +11,11 @@ export function sceneCard(sc) {
     : I.state === 'done' ? '<span class="badge done">Erledigt</span>'
     : I.current ? `<span class="badge wait">Warte auf ${h(I.current.name)}</span>` : '<span class="badge wait">Keine Beteiligten</span>';
   const meta = [I.forum?.name, sc.location, sc.ingameDate].filter(Boolean).map(h).join(' · ');
-  const order = M.turnOrder(I); // wer dran ist, steht vorne
-  const chips = order.map((c) => charChip(c, I.state !== 'done' && c === I.current)).join('');
-  const avs = order.length ? `<div class="avstack">${order.map((c, i) => avatar(c, i === 0 && I.state !== 'done' ? 'cur' : 'mini')).join('')}</div>` : '';
+  // Feste Postreihenfolge: Die Avatare bleiben an ihrem Platz, nur wer dran ist, wird größer.
+  const order = I.parts;
+  const isCur = (c) => I.state !== 'done' && c === I.current;
+  const chips = order.map((c) => charChip(c, isCur(c))).join('');
+  const avs = order.length ? `<div class="avstack">${order.map((c) => avatar(c, isCur(c) ? 'cur' : 'mini')).join('')}</div>` : '';
   const np = L.scenePosts.get(sc.id) || 0;
   const days = I.days == null || I.state === 'done' ? ''
     : `<span class="days ${I.urgency || ''}" title="Letzter Post ${fmtDate(sc.lastPostAt)}">${daysLabel(I.days)}${I.state === 'mine' && I.deadline ? ` · Frist ${I.deadline} T` : ''}</span>`;

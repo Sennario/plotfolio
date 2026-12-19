@@ -317,7 +317,7 @@ export function openSceneForm(sc, preset = {}) {
       parts,
       { key: 'forumId', label: 'Forum', type: 'select', options: forumOptions() },
       { key: 'location', label: 'Ort' },
-      { key: 'ingameDate', label: 'Ingame-Datum', placeholder: 'z. B. 12. März 1890' },
+      { key: 'ingameDate', label: 'Ingame-Datum', placeholder: 'z. B. 12. März 1890', hint: 'Für den Zeitstrahl. Ohne Jahr gilt das Jahr des Forums.' },
       { key: 'lastPostAt', label: 'Letzter Post', type: 'date', hint: 'Wird beim Tippen auf „Gepostet“ automatisch gesetzt.' },
       { key: 'status', label: 'Status', type: 'select', options: [{ value: 'open', label: 'Offen' }, { value: 'done', label: 'Erledigt / beendet' }] },
       ...extraFieldDefs('scenes'),

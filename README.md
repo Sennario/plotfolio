@@ -47,6 +47,10 @@ Unten auf der Startseite steht die Versionsnummer, und nach einem Update erschei
 - Zwischen Geräten oder mit Freunden tauschst du Daten per Export-Datei aus (z. B. per Messenger). Beim Import wird
   zusammengeführt, und die jeweils neuere Änderung gewinnt.
 
+## Neu in Version 0.5
+- Zeitstrahl: Szenen nach Ingame-Zeit je Forum, mit Hinweis, wenn ein Charakter am selben Ingame-Tag in zwei Szenen ist
+- Avatare an den Szenen bleiben in fester Postreihenfolge; wer dran ist, wird größer
+
 ## Neu in Version 0.3.3
 - Android: Sicherungen werden als .txt geteilt (Chrome teilt keine .json-Dateien); der Import nimmt .txt an
 

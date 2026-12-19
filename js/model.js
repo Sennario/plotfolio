@@ -104,10 +104,93 @@ export function sceneInfo(sc, L) {
   return { parts, idx, current, state, days, forum, deadline, urgency, mine, partners };
 }
 
-/** Teilnehmer in Postreihenfolge, beginnend mit dem, der dran ist. */
-export function turnOrder(I) {
-  if (I.state === 'done' || !I.parts.length) return I.parts;
-  return [...I.parts.slice(I.idx), ...I.parts.slice(0, I.idx)];
+// ---------- Zeitstrahl (Ingame-Zeit) ----------
+
+const MONTHS = [
+  ['jan', 'jän'], ['feb'], ['mär', 'mrz', 'maer', 'mar'], ['apr'], ['mai'], ['jun'],
+  ['jul'], ['aug'], ['sep'], ['okt'], ['nov'], ['dez'],
+];
+const SEASONS = { frühling: 4, fruehling: 4, frühjahr: 4, lenz: 4, sommer: 7, herbst: 10, winter: 12 };
+const PART = { anfang: 5, anfangs: 5, früh: 5, mitte: 15, ende: 25, spät: 25 };
+
+function monthOf(word) {
+  const w = word.toLowerCase();
+  const i = MONTHS.findIndex((alts) => alts.some((a) => w.startsWith(a)));
+  return i < 0 ? null : i + 1;
+}
+
+/**
+ * Liest ein frei geschriebenes Ingame-Datum, z. B. „12. März 1890“, „12.03.1890“, „März 1890“,
+ * „Herbst 1213“, „Ende Mai 1890“, „Winter, Jahr 3“ oder „1890“.
+ * Fehlt das Jahr, wird fallbackYear genommen (aus der Ingame-Zeit des Forums).
+ * Ergebnis: { key, prec: 'day'|'month'|'year' } zum Sortieren, oder null, wenn nichts erkennbar ist.
+ */
+export function ingameKey(text, fallbackYear = null) {
+  const t = String(text || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  const bc = /v\.\s?chr|vor christus|v\.\s?u\.\s?z/.test(t);
+  let y = null, m = null, d = null, prec = null;
+
+  const num = t.match(/(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{1,5})?/); // 12.03.1890 oder 12.03.
+  if (num && +num[2] >= 1 && +num[2] <= 12) {
+    d = +num[1]; m = +num[2]; if (num[3]) y = +num[3]; prec = 'day';
+  } else {
+    const words = [...t.matchAll(/[a-zäöüß]+/g)].map((x) => x[0]);
+    const mw = words.find((w) => w.length >= 3 && monthOf(w));
+    if (mw) {
+      m = monthOf(mw); prec = 'month';
+      const day = t.match(new RegExp('(\\d{1,2})\\.?\\s?' + mw));
+      if (day && +day[1] >= 1 && +day[1] <= 31) { d = +day[1]; prec = 'day'; }
+      else { const pw = words.find((w) => PART[w]); if (pw) d = PART[pw]; }
+    } else {
+      const sw = words.find((w) => SEASONS[w]);
+      if (sw) { m = SEASONS[sw]; prec = 'month'; }
+    }
+    // Jahr: die letzte Zahl, die kein Tag ist (auch „Jahr 3“)
+    const nums = [...t.matchAll(/\d+/g)].map((x) => +x[0]);
+    if (d && prec === 'day' && nums[0] === d) nums.shift();
+    if (nums.length) y = nums[nums.length - 1];
+    if (!prec && y != null) prec = 'year';
+  }
+  if (y == null) y = fallbackYear;
+  if (y == null || !prec) return null;
+  if (bc) y = -y;
+  return { key: y * 10000 + (m || 0) * 100 + (d || 0), prec, year: y };
+}
+
+/** Jahr aus der Ingame-Zeit eines Forums (für Szenen ohne Jahresangabe). */
+export function forumYear(forum) {
+  return ingameKey(forum?.ingameDate)?.year ?? null;
+}
+
+/**
+ * Zeitstrahl: Szenen nach Ingame-Zeit, getrennt nach Forum (jedes Forum hat seinen eigenen Kalender).
+ * Szenen ohne erkennbares Datum landen in `undated`. Treffen sich zwei Szenen eines Charakters
+ * am selben Ingame-Tag, bekommen beide einen Hinweis in `clashes`.
+ */
+export function timeline(scenes, L) {
+  const byForum = new Map();
+  for (const sc of scenes) {
+    const forum = L.forums.get(sc.forumId) || null;
+    const fid = forum?.id || '';
+    if (!byForum.has(fid)) byForum.set(fid, { forum, dated: [], undated: [] });
+    const g = byForum.get(fid);
+    const k = ingameKey(sc.ingameDate, forumYear(forum));
+    const item = { sc, k, clashes: [] };
+    (k ? g.dated : g.undated).push(item);
+  }
+  for (const g of byForum.values()) {
+    g.dated.sort((a, b) => a.k.key - b.k.key || String(a.sc.ingameDate).localeCompare(String(b.sc.ingameDate)));
+    g.undated.sort((a, b) => String(a.sc.createdAt).localeCompare(String(b.sc.createdAt)));
+    const days = g.dated.filter((x) => x.k.prec === 'day');
+    for (const a of days) for (const b of days) {
+      if (a === b || a.k.key !== b.k.key) continue;
+      for (const cid of a.sc.participants || []) {
+        if ((b.sc.participants || []).includes(cid)) a.clashes.push({ charId: cid, scene: b.sc });
+      }
+    }
+  }
+  return [...byForum.values()].sort((a, b) => (a.forum ? 0 : 1) - (b.forum ? 0 : 1) || String(a.forum?.name).localeCompare(String(b.forum?.name), 'de'));
 }
 
 // ---------- Posts ----------
