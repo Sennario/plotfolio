@@ -2,6 +2,7 @@
 // Kleines eigenes Testgerüst, damit kein Node.js und keine Bibliothek nötig ist.
 import * as M from '../js/model.js';
 import * as ST from '../js/stats.js';
+import * as G from '../js/goals.js';
 import { renderPost } from '../js/bbcode.js';
 
 const groups = [];
@@ -342,6 +343,67 @@ group('Zeitstrahl', () => {
     eq(g.undated.map((x) => x.sc.id), ['d']);
     eq(g.dated[1].clashes.map((x) => x.scene.id), ['c']);
     eq(g.dated[0].clashes.length, 0);
+  });
+});
+
+group('Ziele', () => {
+  const today = new Date(2026, 11, 23, 15); // Mittwoch
+  const at = (m, d, hh = 12) => new Date(2026, m - 1, d, hh).toISOString();
+  const setup = () => {
+    const S = fixture();
+    const post = (id, writtenAt, manualChars, extra = {}) => S.posts.push({ id, status: 'posted', characterId: 'c1', sceneId: 's1', text: '', manualChars, writtenAt, createdAt: T1, updatedAt: T1, ...extra });
+    post('nov', at(11, 30, 23), 5000);
+    post('dez1', at(12, 1, 0), 4000);
+    post('so', at(12, 20, 23), 1000);
+    post('mo', at(12, 21, 0), 3999);
+    post('mi', at(12, 23), 6000, { sceneId: 's2' });
+    post('entwurf', at(12, 22), 9000, { status: 'draft' });
+    post('partner', at(12, 22), 9000, { characterId: 'c2' });
+    post('weg', at(12, 22), 9000, { deletedAt: T2 });
+    return { S, L: M.index(S) };
+  };
+  const run = (g) => { const { S, L } = setup(); return G.goalProgress(g, S, L, today); };
+  test('Posts pro Monat: nur eigene, archivierte Posts ab dem Ersten', () => {
+    const P = run({ unit: 'posts', target: 5, period: 'month' });
+    eq([P.value, P.percent, P.state, P.daysLeft], [4, 80, 'open', 9]);
+  });
+  test('Posts pro Woche beginnen am Montag', () => {
+    const P = run({ unit: 'posts', target: 2, period: 'week', characterId: 'c1' });
+    eq([P.value, P.state, P.daysLeft], [2, 'done', 5]);
+  });
+  test('Mindestzeichen, Szene und Startdatum', () => {
+    const g = { unit: 'posts', target: 2, minChars: 4000, period: 'once', sceneId: 's1', startAt: at(11, 1) };
+    eq([run(g).value, run(g).state, run(g).daysLeft], [2, 'done', null]);
+    eq(run({ ...g, startAt: at(12, 1) }).value, 1);
+  });
+  test('Zeichenziel zählt Zeichen, über 100 % wird gekappt', () => {
+    const P = run({ unit: 'chars', target: 9000, period: 'week' });
+    eq([P.value, P.percent, P.state], [9999, 100, 'done']);
+  });
+  test('Enddatum zählt noch mit, danach ist das Ziel abgelaufen', () => {
+    const g = { unit: 'posts', target: 99, period: 'once', startAt: at(12, 1) };
+    eq([run({ ...g, endAt: at(12, 23) }).state, run({ ...g, endAt: at(12, 23) }).daysLeft], ['open', 1]);
+    eq(run({ ...g, endAt: at(12, 22) }).state, 'expired');
+    eq(run({ ...g, startAt: at(12, 24) }).state, 'future');
+  });
+  test('Einmalige Ziele verlassen die Startseite nach einer Woche', () => {
+    const on = (g) => G.goalOnStart(g, run(g), today);
+    const g = { unit: 'posts', target: 1, period: 'once', startAt: at(12, 1) };
+    eq(on(g), false);
+    eq(on({ ...g, startAt: at(12, 20) }), true);
+    eq(on({ unit: 'posts', target: 1, period: 'month' }), true);
+  });
+  test('Beschreibung', () => {
+    const { S, L } = setup();
+    eq(G.goalText({ unit: 'posts', target: 3, period: 'week', characterId: 'c1' }, S, L), '3 Posts pro Woche mit Ilsa');
+    eq(G.goalText({ unit: 'posts', target: 2, minChars: 4000, period: 'once', sceneId: 's1' }, S, L), '2 Posts ab 4.000 Zeichen in „Kai“');
+  });
+  test('Ziele stehen in der Sicherung, aber nicht in weitergegebenen Charakteren', () => {
+    const { S, L } = setup();
+    M.upsert(S, 'goals', { id: 'g', unit: 'posts', target: 5, period: 'month' });
+    eq(M.parseImport(M.buildExport(S, L, 'all')).data.goals.length, 1);
+    eq(M.buildExport(S, L, 'chars-all').data.goals, []);
+    eq(M.normalize({ schema: 3, people: [] }).goals, []);
   });
 });
 

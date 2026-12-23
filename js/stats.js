@@ -7,7 +7,7 @@ const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 
 const MONTHS_LONG = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const BUCKETS = { day: 30, week: 26, month: 12, quarter: 8, year: 6 };
 
-function startOf(d, period) {
+export function startOf(d, period) {
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   if (period === 'week') x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
   if (period === 'month') x.setDate(1);
@@ -15,7 +15,7 @@ function startOf(d, period) {
   if (period === 'year') x.setMonth(0, 1);
   return x;
 }
-function step(d, period, n) {
+export function step(d, period, n) {
   const x = new Date(d);
   if (period === 'day') x.setDate(x.getDate() + n);
   else if (period === 'week') x.setDate(x.getDate() + 7 * n);

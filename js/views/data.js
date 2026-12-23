@@ -15,12 +15,12 @@ export function viewData() {
     html: `
     <div class="card">
       <h3>Komplette Sicherung</h3>
-      <p class="meta">Alle Personen, Foren, Charaktere, Szenen und eigenen Felder als eine Datei. ${ui.lastExport ? `Letzte Sicherung: ${fmtDate(ui.lastExport)}.` : 'Noch keine Sicherung.'}</p>
+      <p class="meta">Alle Personen, Foren, Charaktere, Szenen, Posts, Ziele und eigenen Felder als eine Datei. ${ui.lastExport ? `Letzte Sicherung: ${fmtDate(ui.lastExport)}.` : 'Noch keine Sicherung.'}</p>
       <div class="row">${btns('all')}</div>
     </div>
     <div class="card">
       <h3>Charaktere weitergeben</h3>
-      <p class="meta">Für Freunde: nur Charaktere mit Spieler und Forum, ohne Szenen.</p>
+      <p class="meta">Für Freunde: nur Charaktere mit Spieler und Forum, ohne Szenen, Posts und Ziele.</p>
       <div class="row">${btns('chars-mine').replaceAll('Teilen …', 'Meine teilen …').replaceAll('Herunterladen', 'Meine herunterladen')}</div>
       <div class="row" style="margin-top:8px">${btns('chars-all').replaceAll('Teilen …', 'Alle teilen …').replaceAll('Herunterladen', 'Alle herunterladen')}</div>
     </div>
@@ -88,7 +88,7 @@ document.addEventListener('change', async (e) => {
   try { parsed = M.parseImport(JSON.parse(await file.text())); } catch { /* unten behandelt */ }
   if (!parsed) return toast('Keine gültige Plotfolio-Datei');
   const n = (c) => M.live(parsed.data[c]).length;
-  const desc = `${n('characters')} Charaktere, ${n('scenes')} Szenen, ${n('posts')} Posts, ${n('people')} Personen, ${n('forums')} Foren`;
+  const desc = `${n('characters')} Charaktere, ${n('scenes')} Szenen, ${n('posts')} Posts, ${n('goals')} Ziele, ${n('people')} Personen, ${n('forums')} Foren`;
   const items = [
     { label: 'Zusammenführen (empfohlen)', fn: async () => {
       const r = M.mergeInto(S, parsed.data, { keepMe: !L.me });

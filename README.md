@@ -47,6 +47,10 @@ Unten auf der Startseite steht die Versionsnummer, und nach einem Update erschei
 - Zwischen Geräten oder mit Freunden tauschst du Daten per Export-Datei aus (z. B. per Messenger). Beim Import wird
   zusammengeführt, und die jeweils neuere Änderung gewinnt.
 
+## Neu in Version 0.6
+- Persönliche Ziele (Posts oder Zeichen pro Woche/Monat/Jahr oder einmalig, optional je Charakter, Szene und mit Mindestzeichen) mit Fortschritt auf der Startseite
+- Hinweise zu fehlenden Angaben stehen direkt im Formular
+
 ## Neu in Version 0.5
 - Zeitstrahl: Szenen nach Ingame-Zeit je Forum, mit Hinweis, wenn ein Charakter am selben Ingame-Tag in zwei Szenen ist
 - Avatare an den Szenen bleiben in fester Postreihenfolge; wer dran ist, wird größer
@@ -100,10 +104,11 @@ Kein Build-Schritt, reines HTML/CSS/JavaScript (ES-Module).
 - `index.html`: Grundgerüst
 - `js/app.js`: Einstieg – trägt Ansichten und Aktionen ein, startet die App
 - `js/core.js`: Zustand, Anzeige-Einstellungen, Hilfsfunktionen, Zeichnen (importiert keine Ansichten)
-- `js/views/*.js`: eine Datei pro Bereich (Start, Szenen, Charaktere, Posts, Statistik, Einstellungen, Mehr, Daten)
+- `js/views/*.js`: eine Datei pro Bereich (Start, Szenen, Charaktere, Posts, Statistik, Einstellungen, Mehr, Daten, Zeitstrahl, Ziele)
 - `js/forms.js`: Dialoge und Formulare
 - `js/model.js`: Datenmodell, wer ist dran, Fristen, Zeichen zählen, Zusammenführen
 - `js/stats.js`: Statistik-Berechnungen (Zeiträume, Durchschnitte, Serien)
+- `js/goals.js`: persönliche Ziele berechnen und beschriften
 - `js/bbcode.js`: BBCode/HTML sicher darstellen
 - `js/changelog.js`: Neuigkeiten; der oberste Eintrag ist die Versionsnummer
 - `js/db.js`: Speichern in IndexedDB

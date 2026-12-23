@@ -3,6 +3,17 @@
 
 export const CHANGELOG = [
   {
+    version: '0.6.0',
+    date: '2026-12-23',
+    title: 'Persönliche Ziele',
+    items: [
+      'Neu: persönliche Ziele (Mehr → Persönliche Ziele), z. B. 5 Posts pro Monat, 3 Posts pro Woche mit einem Charakter oder 2 Posts ab 4.000 Zeichen in einer Szene.',
+      'Die Startseite zeigt den Fortschritt und wie viel Zeit noch bleibt.',
+      'Ziele gehen pro Woche, Monat oder Jahr oder einmalig mit Start- und Enddatum. Gezählt werden deine Posts im Archiv.',
+      'Fehlt in einem Formular eine Angabe, steht der Hinweis jetzt sichtbar im Formular.',
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-20',
     title: 'Zeitstrahl & feste Postreihenfolge',

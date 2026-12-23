@@ -1,6 +1,6 @@
 // Dialoge und Formulare (Personen, Foren, Charaktere, Szenen, Felder).
 import * as M from './model.js';
-import { L, S, avatar, byName, colorOf, commit, dlg, fromDateInput, h, safeUrl, select, toDateInput, toast } from './core.js';
+import { L, S, avatar, byName, colorOf, commit, dlg, fromDateInput, h, safeUrl, select, toDateInput } from './core.js';
 
 // ---------- Dialoge ----------
 export function openSheet(title, items) {
@@ -37,22 +37,33 @@ export function readField(form, f) {
   return el.value.trim();
 }
 
-export function openForm({ title, fields, values = {}, onSave, onDelete, deleteText }) {
+/** Fehlermeldung im offenen Formular. Ein Toast läge unsichtbar hinter dem Dialog. */
+function formError(msg) {
+  const el = dlg.querySelector('.form-error');
+  el.textContent = msg;
+  el.hidden = false;
+}
+
+export function openForm({ title, fields, values = {}, validate, onSave, onDelete, deleteText }) {
   dlg.innerHTML = `
   <form class="form" novalidate>
     <header><h2>${h(title)}</h2><button type="button" class="icon-btn" data-close title="Schließen">✕</button></header>
     <div class="body">${fields.map((f) => fieldHtml(f, values)).join('')}</div>
+    <p class="form-error" role="alert" hidden></p>
     <footer>${onDelete ? '<button type="button" class="btn danger" data-del>Löschen</button>' : ''}<span class="spacer"></span>
       <button type="button" class="btn" data-close>Abbrechen</button><button type="submit" class="btn primary">Speichern</button></footer>
   </form>`;
   const form = dlg.querySelector('form');
   for (const f of fields) if (f.mount) f.mount(form.querySelector(`[data-field="${f.key}"] .custom`));
+  form.addEventListener('input', () => { form.querySelector('.form-error').hidden = true; });
   form.onsubmit = async (e) => {
     e.preventDefault();
     const out = {};
     for (const f of fields) out[f.key] = f.read ? f.read() : readField(form, f);
     const missing = fields.find((f) => f.required && !String(out[f.key] ?? '').trim());
-    if (missing) { toast(`Bitte „${missing.label}“ ausfüllen`); return; }
+    if (missing) { formError(`Bitte „${missing.label.replace(/\?$/, '')}“ ausfüllen`); return; }
+    const problem = validate?.(out);
+    if (problem) { formError(problem); return; }
     dlg.close();
     await onSave(out);
   };
@@ -179,7 +190,7 @@ export function avatarField(c) {
       box.addEventListener('change', async (e) => {
         if (e.target.matches('[data-av-file]') && e.target.files[0]) {
           try { data = await resizeImage(e.target.files[0], 192); url = ''; draw(); }
-          catch { toast('Bild konnte nicht gelesen werden'); }
+          catch { formError('Bild konnte nicht gelesen werden'); }
         }
         if (e.target.matches('[data-av-url]')) { url = e.target.value.trim(); if (url) data = ''; draw(); }
       });
@@ -261,11 +272,11 @@ export function participantsField(scene) {
 
   function addNew() {
     const name = box.querySelector('[data-pn-name]').value.trim();
-    if (!name) return toast('Bitte einen Namen für den Charakter eingeben');
+    if (!name) return formError('Bitte einen Namen für den Charakter eingeben');
     let playerId = box.querySelector('[data-pn-player]').value;
     if (playerId === '__new') {
       const pname = box.querySelector('[data-pn-person]').value.trim();
-      if (!pname) return toast('Bitte den Namen der Person eingeben');
+      if (!pname) return formError('Bitte den Namen der Person eingeben');
       const used = new Set([...L.people.values(), ...pendingPeople].map((x) => x.color));
       const p = { id: M.uid(), name: pname, color: M.PALETTE.find((c) => !used.has(c)) || M.PALETTE[pendingPeople.length % M.PALETTE.length], isMe: false };
       pendingPeople.push(p);

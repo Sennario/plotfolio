@@ -2,6 +2,7 @@
 import { requestPersist } from '../db.js';
 import * as M from '../model.js';
 import { L, S, byName, colorOf, commit, daysLabel, h, toast, ui } from '../core.js';
+import { goalsBlock } from './goals.js';
 import { sceneCard } from './scenes.js';
 
 // ---------- Willkommen ----------
@@ -62,6 +63,8 @@ export function viewStart() {
     html += `<div class="empty">Noch keine Charaktere.<br><br><button class="btn primary" data-act="newChar">Ersten Charakter anlegen</button></div>`;
     return { title: 'Plotfolio', html };
   }
+
+  html += goalsBlock();
 
   html += `<h2 class="section-title">Ich bin dran</h2>`;
   if (mine.length) {

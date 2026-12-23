@@ -5,8 +5,9 @@
 // Eigene Felder stehen in eintrag.extra[feldId].
 
 export const SCHEMA = 3;
-export const COLLECTIONS = ['people', 'forums', 'characters', 'scenes', 'posts'];
+export const COLLECTIONS = ['people', 'forums', 'characters', 'scenes', 'posts', 'goals'];
 // Post: { sceneId, characterId, writtenAt, text, manualChars, status: 'draft'|'posted', responseDays }
+// Ziel: siehe goals.js
 
 export const CHAR_STATUS = { active: 'Aktiv', paused: 'Pausiert', inactive: 'Inaktiv' };
 export const SCENE_STATE = { mine: 'Ich bin dran', waiting: 'Warte', done: 'Erledigt' };
@@ -14,7 +15,7 @@ export const FIELD_TYPES = { text: 'Text', textarea: 'Langer Text', number: 'Zah
 export const PALETTE = ['#8b6cff', '#e5484d', '#f5a524', '#30a46c', '#0091ff', '#d6409f', '#12a594', '#ff8b3e', '#7c66dc', '#978365'];
 
 export function emptyState() {
-  return { schema: SCHEMA, people: [], forums: [], characters: [], scenes: [], posts: [], settings: { fields: { characters: [], scenes: [] }, askOnPost: true, ignoreTags: true } };
+  return { schema: SCHEMA, people: [], forums: [], characters: [], scenes: [], posts: [], goals: [], settings: { fields: { characters: [], scenes: [] }, askOnPost: true, ignoreTags: true } };
 }
 
 /** Bringt geladene/importierte Daten in die aktuelle Form (auch für spätere Schema-Änderungen). */
@@ -250,6 +251,7 @@ export function buildExport(S, L, mode) {
       characters: chars,
       scenes: [],
       posts: [],
+      goals: [],
       settings: { fields: { characters: S.settings.fields.characters, scenes: [] } },
     },
   };

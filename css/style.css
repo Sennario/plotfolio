@@ -389,3 +389,20 @@ details.tableview td:not(:first-child), details.tableview th:not(:first-child) {
 .tl-meta .avstack { padding-left: 0; }
 .tl-clash { margin-top: 6px; font-size: 13px; color: var(--wait); }
 .tl-undated summary { cursor: pointer; color: var(--muted); margin: 4px 0 8px; }
+
+/* ---------- Ziele ---------- */
+.field[hidden] { display: none; }
+.goals { padding-top: 2px; padding-bottom: 2px; }
+.goal { display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 10px 0; background: none; border: none; font: inherit; color: var(--text); text-align: left; text-decoration: none; cursor: pointer; }
+.goal + .goal { border-top: 1px solid var(--line); }
+.goal small { color: var(--muted); }
+.goal-head { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; }
+.goal-head b { min-width: 0; overflow-wrap: anywhere; }
+.goal-num { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
+.goal-bar { display: block; height: 8px; border-radius: 99px; background: var(--card2); overflow: hidden; }
+.goal-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.goal.done .goal-bar i { background: var(--done); }
+.goal.done .goal-num { color: var(--done); }
+.goal.expired .goal-bar i { background: var(--muted); }
+.goal-invite { text-align: center; margin: 12px 0 0; font-size: 14px; }
+.form-error { margin: 0; padding: 8px 16px; color: var(--mine); font-size: 14px; font-weight: 600; }

@@ -7,6 +7,7 @@ import { L, S, actions, commit, dlg, find, render, route, saveUi, setState, setU
 import { openCharForm, openFieldForm, openForumForm, openPersonForm, openSceneForm } from './forms.js';
 import { viewCharDetail, viewChars } from './views/characters.js';
 import { exportData, viewData } from './views/data.js';
+import { openGoalForm, viewGoals } from './views/goals.js';
 import { viewFields, viewForums, viewMore, viewPeople } from './views/more.js';
 import { flushPostSave, markPosted, newPost, viewPostEditor, viewPosts, viewThread } from './views/posts.js';
 import { advanceScene, sceneMenu, viewScenes } from './views/scenes.js';
@@ -20,7 +21,7 @@ Object.assign(views, {
   start: (r) => { const o = viewStart(r); o.html += versionFooter(); return o; }, szenen: viewScenes, charaktere: viewChars, charakter: viewCharDetail,
   mehr: viewMore, personen: viewPeople, foren: viewForums, felder: viewFields, daten: viewData,
   posts: viewPosts, post: viewPostEditor, thread: viewThread, einstellungen: viewSettings,
-  changelog: viewChangelog, zeitstrahl: viewTimeline,
+  changelog: viewChangelog, zeitstrahl: viewTimeline, ziele: viewGoals,
 });
 
 Object.assign(actions, {
@@ -36,6 +37,8 @@ Object.assign(actions, {
   editPerson: (d) => openPersonForm(find('people', d.id)),
   newForum: () => openForumForm(null),
   editForum: (d) => openForumForm(find('forums', d.id)),
+  newGoal: () => openGoalForm(null),
+  editGoal: (d) => openGoalForm(find('goals', d.id)),
   newField: (d) => openFieldForm(d.coll, null),
   editField: (d) => openFieldForm(d.coll, S.settings.fields[d.coll].find((f) => f.id === d.id)),
   exportData: (d) => exportData(d.mode, d.how),
