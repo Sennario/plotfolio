@@ -105,6 +105,25 @@ export function sceneInfo(sc, L) {
   return { parts, idx, current, state, days, forum, deadline, urgency, mine, partners };
 }
 
+// ---------- Kurze Namen (unter den Avataren) ----------
+
+/** Vor- oder Nachname: „Sera vom Hof“ → „Sera“ bzw. „vom Hof“. Ein einzelner Name bleibt, wie er ist. */
+export function shortName(name, mode = 'first') {
+  let w = String(name || '').trim().split(/\s+/).filter(Boolean);
+  while (w.length > 1 && /^.{2,}\.$/.test(w[0])) w = w.slice(1); // Titel wie „Dr.“
+  if (w.length < 2) return w[0] || '?';
+  if (mode !== 'last') return w[0];
+  let i = w.length - 1;
+  while (i > 1 && /^\p{Ll}/u.test(w[i - 1])) i--; // „vom“, „van der“ gehören zum Nachnamen
+  return w.slice(i).join(' ');
+}
+
+/** Kurze Namen für die Beteiligten einer Szene. Heißen zwei gleich, steht bei ihnen der ganze Name. */
+export function castNames(chars, mode) {
+  const short = chars.map((c) => shortName(c.name, mode));
+  return short.map((n, i) => (short.filter((x) => x === n).length > 1 ? chars[i].name || n : n));
+}
+
 // ---------- Zeitstrahl (Ingame-Zeit) ----------
 
 const MONTHS = [

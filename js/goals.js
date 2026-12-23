@@ -1,6 +1,6 @@
 // Persönliche Ziele: Berechnung und Beschriftung (ohne Oberfläche).
 //
-// Ziel: { unit: 'posts'|'chars', target, minChars, period: 'week'|'month'|'year'|'once',
+// Ziel: { unit: 'posts'|'chars', target, minChars, maxChars, period: 'week'|'month'|'year'|'once',
 //         characterId, sceneId, startAt, endAt, title }
 // Gezählt werden archivierte Posts der eigenen Charaktere. startAt/endAt gelten nur bei 'once'.
 import * as M from './model.js';
@@ -22,6 +22,12 @@ export function goalRange(g, today = new Date()) {
   };
 }
 
+/** Vorgabe zur Postlänge: { min, max }, 0 = keine. Gilt nur für Ziele, die Posts zählen. */
+export function goalLength(g) {
+  if (g.unit !== 'posts') return { min: 0, max: 0 };
+  return { min: Number(g.minChars) || 0, max: Number(g.maxChars) || 0 };
+}
+
 /**
  * Fortschritt eines Ziels.
  * state: 'done' (erreicht), 'open' (läuft), 'expired' (Enddatum vorbei), 'future' (noch nicht begonnen)
@@ -30,7 +36,7 @@ export function goalRange(g, today = new Date()) {
 export function goalProgress(g, S, L, today = new Date()) {
   const { start, end } = goalRange(g, today);
   const target = Math.max(1, Number(g.target) || 1);
-  const min = g.unit === 'posts' ? Number(g.minChars) || 0 : 0;
+  const { min, max } = goalLength(g);
   const posts = M.live(S.posts)
     .filter((p) => {
       if (p.status !== 'posted') return false;
@@ -40,7 +46,8 @@ export function goalProgress(g, S, L, today = new Date()) {
       return d >= start && (!end || d < end); // ungültiges Datum fällt hier heraus
     })
     .map((p) => ({ date: new Date(p.writtenAt || p.createdAt), chars: M.postCount(p, S).chars }))
-    .filter((x) => x.chars >= min)
+    // Bei einer Höchstlänge zählen Posts ohne bekannte Länge (0 Zeichen) nicht mit
+    .filter((x) => (!min || x.chars >= min) && (!max || (x.chars > 0 && x.chars <= max)))
     .sort((a, b) => a.date - b.date);
 
   let value = 0, doneAt = null;
@@ -65,7 +72,10 @@ export function goalOnStart(g, P, today = new Date()) {
 export function goalText(g, S, L) {
   const t = Number(g.target) || 1;
   const parts = [g.unit === 'chars' ? `${num(t)} Zeichen` : `${num(t)} ${t === 1 ? 'Post' : 'Posts'}`];
-  if (g.unit === 'posts' && Number(g.minChars)) parts.push(`ab ${num(g.minChars)} Zeichen`);
+  const { min, max } = goalLength(g);
+  if (min && max) parts.push(`mit ${num(min)} bis ${num(max)} Zeichen`);
+  else if (min) parts.push(`ab ${num(min)} Zeichen`);
+  else if (max) parts.push(`bis ${num(max)} Zeichen`);
   if (g.period !== 'once') parts.push(GOAL_PERIODS[g.period]);
   if (g.characterId) parts.push(`mit ${L.chars.get(g.characterId)?.name || 'gelöschtem Charakter'}`);
   if (g.sceneId) {

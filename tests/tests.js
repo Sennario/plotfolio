@@ -376,6 +376,17 @@ group('Ziele', () => {
     eq([run(g).value, run(g).state, run(g).daysLeft], [2, 'done', null]);
     eq(run({ ...g, startAt: at(12, 1) }).value, 1);
   });
+  test('Höchstzeichen und Spanne schließen die Grenzen ein', () => {
+    const g = { unit: 'posts', target: 9, period: 'month' };
+    eq(run({ ...g, maxChars: 3999 }).value, 2);
+    eq(run({ ...g, minChars: 3999, maxChars: 4000 }).value, 2);
+    eq(run({ ...g, unit: 'chars', maxChars: 1 }).value, 14999);
+  });
+  test('Höchstzeichen: Posts ohne bekannte Länge zählen nicht', () => {
+    const { S, L } = setup();
+    S.posts.push({ id: 'leer', status: 'posted', characterId: 'c1', sceneId: 's1', text: '', writtenAt: at(12, 22) });
+    eq(G.goalProgress({ unit: 'posts', target: 9, period: 'month', maxChars: 3999 }, S, L, today).value, 2);
+  });
   test('Zeichenziel zählt Zeichen, über 100 % wird gekappt', () => {
     const P = run({ unit: 'chars', target: 9000, period: 'week' });
     eq([P.value, P.percent, P.state], [9999, 100, 'done']);
@@ -397,6 +408,8 @@ group('Ziele', () => {
     const { S, L } = setup();
     eq(G.goalText({ unit: 'posts', target: 3, period: 'week', characterId: 'c1' }, S, L), '3 Posts pro Woche mit Ilsa');
     eq(G.goalText({ unit: 'posts', target: 2, minChars: 4000, period: 'once', sceneId: 's1' }, S, L), '2 Posts ab 4.000 Zeichen in „Kai“');
+    eq(G.goalText({ unit: 'posts', target: 2, maxChars: 1500, period: 'month' }, S, L), '2 Posts bis 1.500 Zeichen pro Monat');
+    eq(G.goalText({ unit: 'posts', target: 1, minChars: 500, maxChars: 1500, period: 'once' }, S, L), '1 Post mit 500 bis 1.500 Zeichen');
   });
   test('Ziele stehen in der Sicherung, aber nicht in weitergegebenen Charakteren', () => {
     const { S, L } = setup();
@@ -404,6 +417,24 @@ group('Ziele', () => {
     eq(M.parseImport(M.buildExport(S, L, 'all')).data.goals.length, 1);
     eq(M.buildExport(S, L, 'chars-all').data.goals, []);
     eq(M.normalize({ schema: 3, people: [] }).goals, []);
+  });
+});
+
+group('Kurze Namen', () => {
+  test('Vor- und Nachname', () => {
+    const both = (n) => [M.shortName(n, 'first'), M.shortName(n, 'last')];
+    eq(both('Ilsa Brandt'), ['Ilsa', 'Brandt']);
+    eq(both('Sera vom Hof'), ['Sera', 'vom Hof']);
+    eq(both('Mia Jo van der Berg'), ['Mia', 'van der Berg']);
+    eq(both('Sara Lena Mancini'), ['Sara', 'Mancini']);
+    eq(both('Dr. Anna Kern'), ['Anna', 'Kern']);
+    eq(both('Taren'), ['Taren', 'Taren']);
+    eq(both(''), ['?', '?']);
+  });
+  test('gleiche Namen in einer Szene werden ausgeschrieben', () => {
+    const cs = [{ name: 'Nora Shaw' }, { name: 'Caleb Shaw' }, { name: 'Taren' }];
+    eq(M.castNames(cs, 'last'), ['Nora Shaw', 'Caleb Shaw', 'Taren']);
+    eq(M.castNames(cs, 'first'), ['Nora', 'Caleb', 'Taren']);
   });
 });
 

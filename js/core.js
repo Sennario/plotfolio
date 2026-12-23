@@ -27,7 +27,7 @@ export const ui = Object.assign(
     charGroup: 'player', charSort: 'name', charStatus: 'active', charPlayer: '', charSearch: '', lastExport: null,
     postsTab: 'drafts', arcWho: 'me', arcChar: '', arcGroup: 'scene',
     statWho: 'me', statChar: '', statRange: 'all', statPeriod: 'month', statMetric: 'posts',
-    theme: 'auto', accent: null,
+    theme: 'auto', accent: null, avatarName: 'first',
     lastSeenVersion: null, showChangelog: true,
   },
   safeJson(localStorage.getItem(UI_KEY)),
@@ -82,7 +82,7 @@ export function avatarSrc(c) {
   if (typeof c?.avatarData === 'string' && c.avatarData.startsWith('data:image/')) return c.avatarData;
   return (c?.avatar && safeUrl(c.avatar)) || '';
 }
-/** size: '' (44px), 'big' (72px), 'mini' (30px), 'cur' (40px mit Ring) */
+/** size: '' (44px), 'big' (72px), 'mini' (30px), 'cur' (58px mit Ring, wer dran ist) */
 export function avatar(c, size = '') {
   const url = avatarSrc(c);
   const cls = size ? ' ' + size : '';

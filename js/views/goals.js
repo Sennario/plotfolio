@@ -51,12 +51,19 @@ export function openGoalForm(g) {
   keep(chars, g?.characterId, L.chars.get(g?.characterId)?.name || '(gelöschter Charakter)');
   keep(scenes, g?.sceneId, '(gelöschte Szene)');
 
+  const len = G.goalLength(g || {});
+  const lenMode = len.min && len.max ? 'between' : len.min ? 'min' : len.max ? 'max' : '';
+  const usesMin = (m) => m === 'min' || m === 'between';
+  const usesMax = (m) => m === 'max' || m === 'between';
+
   openForm({
     title: g ? 'Ziel bearbeiten' : 'Neues Ziel',
     fields: [
       { key: 'target', label: 'Wie viel?', type: 'number', required: true },
       { key: 'unit', label: 'Was zählt?', type: 'select', options: [{ value: 'posts', label: 'Posts' }, { value: 'chars', label: 'Zeichen insgesamt' }] },
-      { key: 'minChars', label: 'Mindestzeichen pro Post', type: 'number', hint: 'Leer lassen, wenn jeder Post zählt.' },
+      { key: 'lenMode', label: 'Länge pro Post', type: 'select', options: [{ value: '', label: 'egal, jeder Post zählt' }, { value: 'min', label: 'mindestens …' }, { value: 'max', label: 'höchstens …' }, { value: 'between', label: 'zwischen … und …' }] },
+      { key: 'minChars', label: 'Mindestzeichen', type: 'number', placeholder: 'z. B. 4000' },
+      { key: 'maxChars', label: 'Höchstzeichen', type: 'number', placeholder: 'z. B. 1500' },
       { key: 'period', label: 'Zeitraum', type: 'select', options: Object.entries(G.GOAL_PERIODS).map(([value, label]) => ({ value, label })), hint: 'Wochen beginnen am Montag. Wiederkehrende Ziele starten jedes Mal wieder bei 0.' },
       { key: 'startAt', label: 'Zählt ab', type: 'date' },
       { key: 'endAt', label: 'Bis (optional)', type: 'date' },
@@ -64,15 +71,23 @@ export function openGoalForm(g) {
       { key: 'sceneId', label: 'Szene', type: 'select', options: [{ value: '', label: 'alle Szenen' }, ...scenes] },
       { key: 'title', label: 'Eigener Name (optional)', placeholder: 'z. B. Winter-Challenge' },
     ],
-    values: { unit: 'posts', period: 'month', ...(g || {}), startAt: g?.startAt || M.now() },
+    values: { unit: 'posts', period: 'month', ...(g || {}), lenMode, startAt: g?.startAt || M.now() },
     validate: (v) => {
       if (!(Number.isInteger(v.target) && v.target > 0)) return 'Bitte bei „Wie viel?“ eine ganze Zahl ab 1 eintragen';
-      if (v.unit === 'posts' && v.minChars != null && v.minChars < 0) return 'Mindestzeichen dürfen nicht negativ sein';
+      if (v.unit === 'posts') {
+        const bad = (n) => !(Number.isInteger(n) && n > 0);
+        if (usesMin(v.lenMode) && bad(v.minChars)) return 'Bitte bei „Mindestzeichen“ eine ganze Zahl ab 1 eintragen';
+        if (usesMax(v.lenMode) && bad(v.maxChars)) return 'Bitte bei „Höchstzeichen“ eine ganze Zahl ab 1 eintragen';
+        if (v.lenMode === 'between' && v.maxChars < v.minChars) return '„Höchstzeichen“ ist kleiner als „Mindestzeichen“';
+      }
       if (v.period === 'once' && v.startAt && v.endAt && v.endAt < v.startAt) return '„Bis“ liegt vor „Zählt ab“';
       return null;
     },
     onSave: async (v) => {
-      if (v.unit === 'chars') v.minChars = null;
+      const mode = v.unit === 'posts' ? v.lenMode : '';
+      delete v.lenMode;
+      if (!usesMin(mode)) v.minChars = null;
+      if (!usesMax(mode)) v.maxChars = null;
       if (v.period !== 'once') v.startAt = v.endAt = null;
       M.upsert(S, 'goals', { ...(g ? { id: g.id } : {}), ...v });
       await commit('Ziel gespeichert');
@@ -85,10 +100,12 @@ export function openGoalForm(g) {
   const form = dlg.querySelector('form');
   const el = (k) => form.elements.namedItem(k);
   const sync = () => {
-    el('minChars').closest('.field').hidden = el('unit').value !== 'posts';
+    const posts = el('unit').value === 'posts', mode = el('lenMode').value;
+    el('lenMode').closest('.field').hidden = !posts;
+    el('minChars').closest('.field').hidden = !posts || !usesMin(mode);
+    el('maxChars').closest('.field').hidden = !posts || !usesMax(mode);
     for (const k of ['startAt', 'endAt']) el(k).closest('.field').hidden = el('period').value !== 'once';
   };
-  el('unit').addEventListener('change', sync);
-  el('period').addEventListener('change', sync);
+  for (const k of ['unit', 'period', 'lenMode']) el(k).addEventListener('change', sync);
   sync();
 }

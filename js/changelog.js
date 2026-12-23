@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    version: '0.6.1',
+    date: '2026-12-23',
+    title: 'Größere Avatare & Höchstzeichen',
+    items: [
+      'Die Avatare in der Postreihenfolge sind größer, und unter jedem steht der Name. Ob Vor- oder Nachname, stellst du unter Mehr → Einstellungen ein.',
+      'Ziele: Bei der Länge pro Post kannst du jetzt „mindestens“, „höchstens“ oder „zwischen“ wählen.',
+    ],
+  },
+  {
     version: '0.6.0',
     date: '2026-12-23',
     title: 'Persönliche Ziele',

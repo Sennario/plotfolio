@@ -1,6 +1,6 @@
 // Einstellungen, Designs und Changelog.
 import { VERSION, CHANGELOG } from '../changelog.js';
-import { S, commit, dlg, h, render, saveUi, toast, ui } from '../core.js';
+import { S, commit, dlg, h, render, saveUi, seg, toast, ui } from '../core.js';
 
 // ---------- Changelog & Version ----------
 export function versionFooter() {
@@ -103,7 +103,9 @@ export function viewSettings() {
   const box = (key, label, hint, on) => `<div class="card"><label class="check" style="margin:0"><input type="checkbox" data-setting="${key}" ${on ? 'checked' : ''}> ${label}</label>${hint ? `<small>${hint}</small>` : ''}</div>`;
   return {
     title: 'Einstellungen', tab: 'mehr',
-    html: themeSection() + '<h2 class="section-title">Posts</h2>' + box('askOnPost', 'Nach „Gepostet ✓“ fragen, ob der Post archiviert werden soll', 'Dann kannst du den Text einfügen, einen Entwurf übernehmen oder nur die Zeichenanzahl angeben.', S.settings.askOnPost !== false)
+    html: themeSection() + `<h2 class="section-title">Szenen</h2>
+      <div class="card"><p style="margin:0 0 8px">Name unter den Avataren</p>${seg('avatarName', [['first', 'Vorname'], ['last', 'Nachname']], ui.avatarName)}
+        <small>Haben zwei Beteiligte denselben Namen, steht dort der ganze Name. Gilt nur auf diesem Gerät.</small></div>` + '<h2 class="section-title">Posts</h2>' + box('askOnPost', 'Nach „Gepostet ✓“ fragen, ob der Post archiviert werden soll', 'Dann kannst du den Text einfügen, einen Entwurf übernehmen oder nur die Zeichenanzahl angeben.', S.settings.askOnPost !== false)
       + box('ignoreTags', 'BBCode- und HTML-Tags beim Zählen nicht mitzählen', 'z. B. [b]…[/b], [color=red] oder &lt;i&gt;. Gilt auch rückwirkend für alle gespeicherten Texte.', !!S.settings.ignoreTags)
       + `<h2 class="section-title">App</h2>
       <div class="card"><label class="check" style="margin:0"><input type="checkbox" id="cl_show" ${ui.showChangelog !== false ? 'checked' : ''}> Nach einem Update die Neuigkeiten anzeigen</label>
