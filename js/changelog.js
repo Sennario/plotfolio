@@ -3,6 +3,14 @@
 
 export const CHANGELOG = [
   {
+    version: '0.6.2',
+    date: '2026-12-23',
+    title: 'Avatare wieder wie vorher',
+    items: [
+      'Die Avatare in der Postreihenfolge haben wieder ihre alte Größe und stehen neben dem Titel. Die Namen darunter bleiben.',
+    ],
+  },
+  {
     version: '0.6.1',
     date: '2026-12-23',
     title: 'Größere Avatare & Höchstzeichen',

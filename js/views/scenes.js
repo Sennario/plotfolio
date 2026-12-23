@@ -1,6 +1,6 @@
 // Szenen: Karten, Liste, „Gepostet ✓“ und Szenenmenü.
 import * as M from '../model.js';
-import { L, S, avatar, byName, cmp, colorOf, commit, daysLabel, find, fmtDate, h, renderGroups, safeUrl, seg, select, ui } from '../core.js';
+import { L, S, avatar, byName, charChip, cmp, colorOf, commit, daysLabel, find, fmtDate, h, renderGroups, safeUrl, seg, select, ui } from '../core.js';
 import { openSceneForm, openSheet } from '../forms.js';
 import { newPost, postedDialog } from './posts.js';
 
@@ -15,7 +15,8 @@ export function sceneCard(sc) {
   const order = I.parts;
   const isCur = (c) => I.state !== 'done' && c === I.current;
   const names = M.castNames(order, ui.avatarName);
-  const cast = order.map((c, i) => `<span class="cast-item${isCur(c) ? ' active' : ''}">${avatar(c, isCur(c) ? 'cur' : '')}<span class="cast-name" title="${h(c.name)}">${h(names[i])}</span></span>`).join('');
+  const chips = order.map((c) => charChip(c, isCur(c))).join('');
+  const avs = order.length ? `<div class="avstack named">${order.map((c, i) => `<span class="av-item${isCur(c) ? ' active' : ''}">${avatar(c, isCur(c) ? 'cur' : 'mini')}<span class="av-name" title="${h(c.name)}">${h(names[i])}</span></span>`).join('')}</div>` : '';
   const np = L.scenePosts.get(sc.id) || 0;
   const days = I.days == null || I.state === 'done' ? ''
     : `<span class="days ${I.urgency || ''}" title="Letzter Post ${fmtDate(sc.lastPostAt)}">${daysLabel(I.days)}${I.state === 'mine' && I.deadline ? ` · Frist ${I.deadline} T` : ''}</span>`;
@@ -25,11 +26,11 @@ export function sceneCard(sc) {
   const url = sc.url && safeUrl(sc.url);
   return `
   <article class="card scene ${I.state} ${I.urgency || ''}">
-    <div class="row nowrap"><h3 data-act="editScene" data-id="${sc.id}">${h(sc.title || 'Ohne Titel')}</h3>
+    <div class="row nowrap">${avs}<h3 data-act="editScene" data-id="${sc.id}">${h(sc.title || 'Ohne Titel')}</h3>
       ${url ? `<a class="icon-btn" href="${h(url)}" target="_blank" rel="noopener noreferrer" title="Thread öffnen">↗</a>` : ''}
       <button class="icon-btn" data-act="sceneMenu" data-id="${sc.id}" title="Mehr">⋯</button></div>
     ${meta ? `<div class="meta">${meta}</div>` : ''}
-    ${cast ? `<div class="cast">${cast}</div>` : ''}
+    ${chips ? `<div class="chips">${chips}</div>` : ''}
     <div class="row foot">${badge}${days}${np ? `<a class="tag" href="#/thread/${encodeURIComponent(sc.id)}" title="Archivierte Posts lesen">📖 ${np}</a>` : ''}<span class="spacer"></span>${btn}</div>
   </article>`;
 }

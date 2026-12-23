@@ -47,6 +47,9 @@ Unten auf der Startseite steht die Versionsnummer, und nach einem Update erschei
 - Zwischen Geräten oder mit Freunden tauschst du Daten per Export-Datei aus (z. B. per Messenger). Beim Import wird
   zusammengeführt, und die jeweils neuere Änderung gewinnt.
 
+## Neu in Version 0.6.2
+- Avatare in der Postreihenfolge wieder in alter Größe neben dem Titel, weiterhin mit Namen darunter
+
 ## Neu in Version 0.6.1
 - Größere Avatare in der Postreihenfolge mit Vor- oder Nachname darunter (Einstellungen)
 - Ziele: Länge pro Post mindestens, höchstens oder zwischen zwei Werten

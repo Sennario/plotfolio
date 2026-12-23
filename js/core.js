@@ -82,7 +82,7 @@ export function avatarSrc(c) {
   if (typeof c?.avatarData === 'string' && c.avatarData.startsWith('data:image/')) return c.avatarData;
   return (c?.avatar && safeUrl(c.avatar)) || '';
 }
-/** size: '' (44px), 'big' (72px), 'mini' (30px), 'cur' (58px mit Ring, wer dran ist) */
+/** size: '' (44px), 'big' (72px), 'mini' (30px), 'cur' (40px mit Ring, wer dran ist) */
 export function avatar(c, size = '') {
   const url = avatarSrc(c);
   const cls = size ? ' ' + size : '';
