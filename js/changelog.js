@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    version: '0.6.3',
+    date: '2026-12-25',
+    title: 'Wann wurde gepostet?',
+    items: [
+      'Tippst du z. B. auf „Taren hat gepostet“, fragt Plotfolio jetzt nach dem Tag. Vorausgewählt ist heute. So stimmen Wartezeit und Frist auch, wenn du später nachträgst.',
+      'Die Nachfrage lässt sich im Fenster oder unter Mehr → Einstellungen abschalten.',
+    ],
+  },
+  {
     version: '0.6.2',
     date: '2026-12-23',
     title: 'Avatare wieder wie vorher',

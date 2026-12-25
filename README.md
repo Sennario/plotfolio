@@ -47,6 +47,9 @@ Unten auf der Startseite steht die Versionsnummer, und nach einem Update erschei
 - Zwischen Geräten oder mit Freunden tauschst du Daten per Export-Datei aus (z. B. per Messenger). Beim Import wird
   zusammengeführt, und die jeweils neuere Änderung gewinnt.
 
+## Neu in Version 0.6.3
+- Bei „… hat gepostet“ lässt sich der Tag des Posts angeben (abschaltbar), damit Wartezeit und Frist stimmen
+
 ## Neu in Version 0.6.2
 - Avatare in der Postreihenfolge wieder in alter Größe neben dem Titel, weiterhin mit Namen darunter
 

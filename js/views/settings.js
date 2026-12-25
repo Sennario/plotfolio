@@ -105,7 +105,9 @@ export function viewSettings() {
     title: 'Einstellungen', tab: 'mehr',
     html: themeSection() + `<h2 class="section-title">Szenen</h2>
       <div class="card"><p style="margin:0 0 8px">Name unter den Avataren</p>${seg('avatarName', [['first', 'Vorname'], ['last', 'Nachname']], ui.avatarName)}
-        <small>Haben zwei Beteiligte denselben Namen, steht dort der ganze Name. Gilt nur auf diesem Gerät.</small></div>` + '<h2 class="section-title">Posts</h2>' + box('askOnPost', 'Nach „Gepostet ✓“ fragen, ob der Post archiviert werden soll', 'Dann kannst du den Text einfügen, einen Entwurf übernehmen oder nur die Zeichenanzahl angeben.', S.settings.askOnPost !== false)
+        <small>Haben zwei Beteiligte denselben Namen, steht dort der ganze Name. Gilt nur auf diesem Gerät.</small></div>`
+      + box('askTurnDate', 'Bei Posts von anderen nach dem Datum fragen', 'Tippst du z. B. auf „Taren hat gepostet“, kannst du den Tag angeben. Ohne Nachfrage gilt immer der aktuelle Tag.', S.settings.askTurnDate !== false)
+      + '<h2 class="section-title">Posts</h2>' + box('askOnPost', 'Nach „Gepostet ✓“ fragen, ob der Post archiviert werden soll', 'Dann kannst du den Text einfügen, einen Entwurf übernehmen oder nur die Zeichenanzahl angeben.', S.settings.askOnPost !== false)
       + box('ignoreTags', 'BBCode- und HTML-Tags beim Zählen nicht mitzählen', 'z. B. [b]…[/b], [color=red] oder &lt;i&gt;. Gilt auch rückwirkend für alle gespeicherten Texte.', !!S.settings.ignoreTags)
       + `<h2 class="section-title">App</h2>
       <div class="card"><label class="check" style="margin:0"><input type="checkbox" id="cl_show" ${ui.showChangelog !== false ? 'checked' : ''}> Nach einem Update die Neuigkeiten anzeigen</label>

@@ -94,6 +94,17 @@ group('Szenen: wer ist dran', () => {
     M.advance(sc, L); eq(sc.turnId, 'c1');
     eq(M.daysSince(sc.lastPostAt), 0);
   });
+  test('advance übernimmt ein angegebenes Datum für Wartezeit und Frist', () => {
+    const S = fixture(); const L = M.index(S); const sc = S.scenes[0];
+    sc.turnId = 'c2';
+    M.advance(sc, L, iso(6));
+    const I = M.sceneInfo(sc, L);
+    eq([sc.turnId, I.state, I.days, I.urgency], ['c1', 'mine', 6, 'soon']);
+  });
+  test('Datumsabfrage ist auch bei älteren Daten eingeschaltet, Abschalten bleibt erhalten', () => {
+    eq(M.normalize({ schema: 3, settings: {} }).settings.askTurnDate, true);
+    eq(M.normalize({ schema: 3, settings: { askTurnDate: false } }).settings.askTurnDate, false);
+  });
   test('Partner sind die Spieler der fremden Charaktere', () => {
     const S = fixture(); const L = M.index(S);
     eq(M.sceneInfo(S.scenes[0], L).partners.map((p) => p.id), ['ben']);

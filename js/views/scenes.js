@@ -1,6 +1,6 @@
 // Szenen: Karten, Liste, „Gepostet ✓“ und Szenenmenü.
 import * as M from '../model.js';
-import { L, S, avatar, byName, charChip, cmp, colorOf, commit, daysLabel, find, fmtDate, h, renderGroups, safeUrl, seg, select, ui } from '../core.js';
+import { L, S, avatar, byName, charChip, cmp, colorOf, commit, daysLabel, dlg, find, fmtDate, fromDateInput, h, renderGroups, safeUrl, seg, select, toDateInput, ui } from '../core.js';
 import { openSceneForm, openSheet } from '../forms.js';
 import { newPost, postedDialog } from './posts.js';
 
@@ -108,7 +108,14 @@ export async function advanceScene(id) {
     }
   }
 
-  M.advance(sc, L);
+  // Fremder Post: nachfragen, wann er kam, damit Wartezeit und Frist stimmen
+  let postedAt = null;
+  if (before.state === 'waiting' && before.current && S.settings.askTurnDate !== false) {
+    postedAt = await turnDateDialog(sc, before);
+    if (!postedAt) return; // abgebrochen
+  }
+
+  M.advance(sc, L, postedAt);
   const I = M.sceneInfo(sc, M.index(S));
   let msg = I.state === 'mine' ? `Du bist dran (${I.current.name})` : `Jetzt dran: ${I.current?.name}`;
   if (post) msg = 'Archiviert · ' + msg;
@@ -117,6 +124,50 @@ export async function advanceScene(id) {
     if (draftBefore) Object.assign(post, draftBefore, { updatedAt: M.now() });
     else if (post) S.posts = S.posts.filter((p) => p !== post);
     await commit('Rückgängig gemacht');
+  });
+}
+
+/** Fragt, an welchem Tag der Partner gepostet hat (vorbelegt: heute). Ergebnis: ISO-Datum oder null bei Abbruch. */
+function turnDateDialog(sc, I) {
+  return new Promise((resolve) => {
+    const day = (ago) => { const d = new Date(); d.setDate(d.getDate() - ago); return toDateInput(d); };
+    const today = day(0);
+    dlg.innerHTML = `
+    <form class="form" novalidate>
+      <header><h2>${h(I.current.name)} hat gepostet</h2><button type="button" class="icon-btn" data-x title="Abbrechen">✕</button></header>
+      <div class="body">
+        <p class="meta">„${h(sc.title || 'Szene')}“: Wann kam der Post? Danach richten sich Wartezeit und Frist.</p>
+        <div class="seg">${['Heute', 'Gestern', 'Vorgestern'].map((l, i) => `<button type="button" data-day="${day(i)}">${l}</button>`).join('')}</div>
+        <div class="field" style="margin-top:12px"><label for="td_date">Oder anderes Datum</label><input type="date" id="td_date" max="${today}" value="${today}"></div>
+        <label class="check" style="margin-bottom:2px"><input type="checkbox" id="td_never"> Nicht mehr nachfragen</label>
+        <small>Dann gilt immer der aktuelle Tag. Wieder einschaltbar unter Mehr → Einstellungen.</small>
+      </div>
+      <p class="form-error" role="alert" hidden></p>
+      <footer><span class="spacer"></span><button type="button" class="btn" data-x>Abbrechen</button><button type="submit" class="btn primary">Speichern</button></footer>
+    </form>`;
+    const input = dlg.querySelector('#td_date'), error = dlg.querySelector('.form-error');
+    const sync = () => {
+      error.hidden = true;
+      dlg.querySelectorAll('[data-day]').forEach((b) => b.classList.toggle('on', b.dataset.day === input.value));
+    };
+    dlg.querySelectorAll('[data-day]').forEach((b) => (b.onclick = () => { input.value = b.dataset.day; sync(); }));
+    input.addEventListener('input', sync);
+    dlg.querySelectorAll('[data-x]').forEach((b) => (b.onclick = () => { dlg.close(); resolve(null); }));
+    dlg.querySelector('form').onsubmit = (e) => {
+      e.preventDefault();
+      const v = input.value;
+      if (!v || v > today) {
+        error.textContent = v ? 'Das Datum liegt in der Zukunft' : 'Bitte ein Datum wählen';
+        error.hidden = false;
+        return;
+      }
+      if (dlg.querySelector('#td_never').checked) S.settings.askTurnDate = false;
+      dlg.close();
+      resolve(v === today ? M.now() : fromDateInput(v));
+    };
+    dlg.oncancel = () => resolve(null); // Esc / Zurück
+    sync();
+    dlg.showModal();
   });
 }
 

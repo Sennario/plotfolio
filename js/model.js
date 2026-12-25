@@ -15,7 +15,7 @@ export const FIELD_TYPES = { text: 'Text', textarea: 'Langer Text', number: 'Zah
 export const PALETTE = ['#8b6cff', '#e5484d', '#f5a524', '#30a46c', '#0091ff', '#d6409f', '#12a594', '#ff8b3e', '#7c66dc', '#978365'];
 
 export function emptyState() {
-  return { schema: SCHEMA, people: [], forums: [], characters: [], scenes: [], posts: [], goals: [], settings: { fields: { characters: [], scenes: [] }, askOnPost: true, ignoreTags: true } };
+  return { schema: SCHEMA, people: [], forums: [], characters: [], scenes: [], posts: [], goals: [], settings: { fields: { characters: [], scenes: [] }, askOnPost: true, askTurnDate: true, ignoreTags: true } };
 }
 
 /** Bringt geladene/importierte Daten in die aktuelle Form (auch für spätere Schema-Änderungen). */
@@ -244,12 +244,12 @@ export function postCount(p, S) {
   return { chars: Number(p.manualChars) || 0, words: null };
 }
 
-/** Reihe geht an den nächsten Charakter; letzter Post = jetzt. */
-export function advance(sc, L) {
+/** Reihe geht an den nächsten Charakter; letzter Post = postedAt (ISO), ohne Angabe jetzt. */
+export function advance(sc, L, postedAt) {
   const I = sceneInfo(sc, L);
   if (!I.parts.length) return;
   sc.turnId = I.parts[(I.idx + 1) % I.parts.length].id;
-  sc.lastPostAt = now();
+  sc.lastPostAt = postedAt || now();
   sc.updatedAt = now();
 }
 
