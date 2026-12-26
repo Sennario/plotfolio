@@ -54,7 +54,8 @@ export async function commit(msg, undo) {
 export const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const byName = (a, b) => (a.name || '').localeCompare(b.name || '', 'de', { numeric: true });
 export const cmp = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'de', { numeric: true });
-export function safeUrl(u) { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } }
+/** Nur http(s)-Adressen. „www.forum.de/…“ ohne https:// wird ergänzt. */
+export function safeUrl(u) { if (/^[\w-]+(\.[\w-]+)+([/?#:]|$)/.test(u)) u = 'https://' + u; try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } }
 export function initials(name) { return (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase(); }
 export function colorOf(person) { return person?.color || '#888888'; }
 export function daysLabel(d) { return d === 0 ? 'heute' : d === 1 ? 'gestern' : `vor ${d} Tagen`; }

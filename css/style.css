@@ -296,6 +296,8 @@ details.pnew summary { cursor: pointer; color: var(--accent); }
 .av-name { max-width: 100%; text-align: center; font-size: 11px; line-height: 1.15; color: var(--muted); overflow-wrap: anywhere; }
 .av-item.active .av-name { color: var(--text); font-weight: 700; }
 .scene h3 { min-width: 0; overflow-wrap: anywhere; }
+.scene h3 a { display: block; color: inherit; text-decoration: none; }
+.scene h3 a:hover { text-decoration: underline; }
 
 /* ---------- Posts ---------- */
 .postcard .preview, .postrow .preview { color: var(--muted); font-size: 14px; margin: 6px 0 2px; }

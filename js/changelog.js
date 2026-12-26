@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    version: '0.6.4',
+    date: '2026-12-26',
+    title: 'Direkt ins Forum',
+    items: [
+      'Ist bei einer Szene ein Link hinterlegt, öffnet ein Tipp auf den Titel den Thread im Browser. Bearbeiten geht dann über ⋯ → Bearbeiten.',
+      'Links funktionieren auch, wenn das https:// am Anfang fehlt.',
+    ],
+  },
+  {
     version: '0.6.3',
     date: '2026-12-25',
     title: 'Wann wurde gepostet?',

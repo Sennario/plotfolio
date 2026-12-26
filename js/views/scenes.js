@@ -24,9 +24,14 @@ export function sceneCard(sc) {
   if (I.state === 'mine') btn = `<button class="btn primary small" data-act="advance" data-id="${sc.id}">Gepostet ✓</button>`;
   else if (I.state === 'waiting' && I.current) btn = `<button class="btn small" data-act="advance" data-id="${sc.id}">${h(I.current.name)} hat gepostet</button>`;
   const url = sc.url && safeUrl(sc.url);
+  // Mit Link führt der Titel ins Forum, sonst öffnet er wie bisher das Bearbeiten (mit Link: ⋯ → Bearbeiten)
+  const name = h(sc.title || 'Ohne Titel');
+  const title = url
+    ? `<h3><a href="${h(url)}" target="_blank" rel="noopener noreferrer" title="Thread im Forum öffnen">${name}</a></h3>`
+    : `<h3 data-act="editScene" data-id="${sc.id}">${name}</h3>`;
   return `
   <article class="card scene ${I.state} ${I.urgency || ''}">
-    <div class="row nowrap">${avs}<h3 data-act="editScene" data-id="${sc.id}">${h(sc.title || 'Ohne Titel')}</h3>
+    <div class="row nowrap">${avs}${title}
       ${url ? `<a class="icon-btn" href="${h(url)}" target="_blank" rel="noopener noreferrer" title="Thread öffnen">↗</a>` : ''}
       <button class="icon-btn" data-act="sceneMenu" data-id="${sc.id}" title="Mehr">⋯</button></div>
     ${meta ? `<div class="meta">${meta}</div>` : ''}
