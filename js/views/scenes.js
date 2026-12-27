@@ -50,6 +50,8 @@ export function viewScenes() {
 
   const sorts = {
     lastPost: (a, b) => (b.I.days ?? -1) - (a.I.days ?? -1),
+    // Szenen ohne Datum stehen in beiden Richtungen am Ende
+    shortWait: (a, b) => (a.I.days ?? 1e9) - (b.I.days ?? 1e9) || cmp(b.sc.lastPostAt, a.sc.lastPostAt),
     title: (a, b) => cmp(a.sc.title, b.sc.title),
     ingame: (a, b) => cmp(a.sc.ingameDate, b.sc.ingameDate),
     created: (a, b) => cmp(b.sc.createdAt, a.sc.createdAt),
@@ -77,7 +79,7 @@ export function viewScenes() {
       <summary>Filter, Gruppierung & Sortierung${activeFilters ? ` (${activeFilters} Filter aktiv)` : ''}</summary>
       <div class="filtergrid">
         <label>Gruppieren nach ${select('sceneGroup', [['none', 'nicht gruppieren'], ['char', 'meinem Charakter'], ['partner', 'Postingpartner'], ['forum', 'Forum'], ['location', 'Ort'], ['state', 'Status']], ui.sceneGroup)}</label>
-        <label>Sortieren nach ${select('sceneSort', [['lastPost', 'längste Wartezeit'], ['title', 'Titel'], ['ingame', 'Ingame-Datum'], ['created', 'neueste zuerst']], ui.sceneSort)}</label>
+        <label>Sortieren nach ${select('sceneSort', [['lastPost', 'längste Wartezeit'], ['shortWait', 'kürzeste Wartezeit'], ['title', 'Titel'], ['ingame', 'Ingame-Datum'], ['created', 'zuletzt angelegt']], ui.sceneSort)}</label>
         <label>Mein Charakter ${select('sceneChar', [['', 'alle'], ...myChars.map((c) => [c.id, c.name])], ui.sceneChar)}</label>
         <label>Postingpartner ${select('scenePartner', [['', 'alle'], ...partners.map((p) => [p.id, p.name])], ui.scenePartner)}</label>
         ${forums.length > 1 ? `<label>Forum ${select('sceneForum', [['', 'alle'], ...forums.map((x) => [x.id, x.name])], ui.sceneForum)}</label>` : ''}

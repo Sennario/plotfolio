@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    version: '0.6.5',
+    date: '2026-12-27',
+    title: 'Szenen sortieren',
+    items: [
+      'Szenen lassen sich jetzt auch nach „kürzeste Wartezeit“ sortieren. Dann steht oben, wo zuletzt gepostet wurde.',
+      '„Neueste zuerst“ heißt bei den Szenen jetzt „zuletzt angelegt“.',
+    ],
+  },
+  {
     version: '0.6.4',
     date: '2026-12-26',
     title: 'Direkt ins Forum',

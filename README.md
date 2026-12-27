@@ -47,6 +47,9 @@ Unten auf der Startseite steht die Versionsnummer, und nach einem Update erschei
 - Zwischen Geräten oder mit Freunden tauschst du Daten per Export-Datei aus (z. B. per Messenger). Beim Import wird
   zusammengeführt, und die jeweils neuere Änderung gewinnt.
 
+## Neu in Version 0.6.5
+- Szenen nach kürzester Wartezeit sortieren; „neueste zuerst“ heißt jetzt „zuletzt angelegt“
+
 ## Neu in Version 0.6.4
 - Tipp auf den Szenentitel öffnet den hinterlegten Thread im Browser; ohne Link öffnet er wie bisher das Bearbeiten
 
